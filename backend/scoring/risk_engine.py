@@ -125,18 +125,12 @@ class RiskEngine:
 
         if phone_detections:
             self.phone_consecutive_frames += 1
+            active_violations.append("VIOLATION: MOBILE_PHONE_DETECTED")
+            active_violations.append("PHONE_DETECTED")
+            factors["cell_phone"] = max(self.w_phone, 95.0)
+            is_critical_direct_trigger = True
         else:
             self.phone_consecutive_frames = 0
-
-        if phone_detections:
-            if self.phone_consecutive_frames >= 2:
-                active_violations.append("VIOLATION: MOBILE_PHONE_DETECTED")
-                active_violations.append("PHONE_DETECTED")
-                factors["cell_phone"] = max(self.w_phone, 95.0)
-                is_critical_direct_trigger = True
-            else:
-                active_violations.append("MONITOR: Verifying Mobile Phone")
-                factors["cell_phone"] = 35.0
 
         # 2. Smart Watch & Electronic Gadgets (score 70-95 range -> CRITICAL)
         watch_detections = [
@@ -155,17 +149,11 @@ class RiskEngine:
         ]
         if notes_detections:
             self.notes_consecutive_frames += 1
+            active_violations.append("UNAUTHORIZED_NOTES")
+            factors["unauthorized_notes"] = self.w_notes
+            is_critical_direct_trigger = True
         else:
             self.notes_consecutive_frames = 0
-
-        if notes_detections:
-            if self.notes_consecutive_frames >= 2:
-                active_violations.append("UNAUTHORIZED_NOTES")
-                factors["unauthorized_notes"] = self.w_notes
-                is_critical_direct_trigger = True
-            else:
-                active_violations.append("MONITOR: Verifying Notes / Paper")
-                factors["unauthorized_notes"] = 35.0
 
         # 4. Secondary Person Detection (Intruder -> CRITICAL)
         if person_count > 1 or getattr(pose_gaze, "face_count", 1) > 1:

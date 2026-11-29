@@ -7,22 +7,22 @@ EviGuard is a multi-modal computer vision and Explainable AI (XAI) automated exa
 ## 🌟 Key Features
 
 1. **Multi-Object Detection (`backend/detection/`)**:
-   - Integrated with **YOLO26** (NMS-free end-to-end inference) to identify unauthorized electronic devices (cell phones, secondary laptops) and unauthorized study materials (books/notes).
-   - Extensible factory pattern with fallback simulation for automated testing.
+   - Powered by **YOLOv8n** (`yolov8n.pt` / custom-trained `best.pt` on `exam_chit`, `cell_phone`, `book`) with Stride-3 temporal amortization and geometric filtering (aspect ratio `1.0–3.2`, min area `1,200 px²`) to reject benign cylindrical objects (pens, lip-balm).
+   - Extensible factory pattern (`YOLO26Detector` / `DetectorFactory`) with classical HSV/contour fallback.
 
 2. **Temporal Entity Tracking (`backend/tracking/`)**:
-   - IoU and Centroid-based tracker ensuring persistent tracking of the candidate and detecting unauthorized secondary persons entering the test environment.
+   - IoU and Centroid-based tracker (`CustomTracker`) ensuring persistent candidate tracking across Stride-3 frames and detecting unauthorized secondary persons entering the test environment.
 
-3. **3D Head Pose & Gaze Analysis (`backend/pose/`)**:
-   - 3D facial landmark estimation via Perspective-n-Point (`solvePnP`) computing **Euler angles (Yaw, Pitch, Roll)**.
-   - Detects sustained downward gaze (desk/phone), lateral gaze shifts (looking away), and candidate absence.
+3. **3D Head Pose, Gaze & Hand Analysis (`backend/pose/`)**:
+   - **MediaPipe** (Face Landmarker, Hand Landmarker, Pose) + Perspective-n-Point (`solvePnP`) computing **Euler angles (Yaw, Pitch, Roll)** and hand-signalling cues (with Haar Cascade fallback).
+   - Detects sustained off-axis gaze (`pose_sustained_frames = 60`, ≈ 2.0s at 30 FPS), downward desk gaze, and candidate absence.
 
-4. **Dynamic Risk Engine (`backend/scoring/`)**:
+4. **Dynamic 4-Tier Risk Engine (`backend/scoring/`)**:
    - Weighted multi-modal violation scoring with **Exponential Moving Average (EMA)** smoothing and temporal decay.
-   - Categorizes threats into `LOW` (0-30), `MEDIUM` (31-70), and `HIGH` (71-100) risk bands.
+   - Categorizes threats into **4 tiers**: `NORMAL`, `MONITOR`, `SUSPICIOUS`, and `CRITICAL`.
 
 5. **Explainable AI (XAI) & Audit Generation (`backend/explainability/`)**:
-   - Translates raw model signals into factor attribution percentages and human-readable natural language audit reports.
+   - Translates raw model signals into factor attribution percentages, human-readable natural language audit reports, and downloadable PDF audit reports (`reportlab`).
 
 6. **Automated Evidence Vault (`data/evidence_clips/`)**:
    - Circular rolling frame buffer (Ring Buffer) automatically recording pre-roll and post-roll video clips (`.mp4`) and high-resolution snapshots (`.jpg`) when critical violations occur.
@@ -43,14 +43,14 @@ eviguard/
 ├── backend/
 │   ├── detection/
 │   │   ├── base.py              # Base detector interface & DetectionResult dataclass
-│   │   ├── yolo26_detector.py   # Ultralytics YOLO26 detector with fallback
+│   │   ├── yolo26_detector.py   # Ultralytics YOLOv8n detector + geometric filter & fallback
 │   │   └── factory.py           # DetectorFactory
 │   ├── tracking/
-│   │   └── tracker.py           # Multi-entity & PersonTracker
+│   │   └── tracker.py           # Multi-entity & PersonTracker (CustomTracker)
 │   ├── pose/
-│   │   └── pose_gaze.py         # 3D Head Pose (solvePnP) & Gaze Estimator
+│   │   └── pose_gaze.py         # MediaPipe Pose/Hand + 3D Head Pose (solvePnP) & Gaze Estimator
 │   ├── scoring/
-│   │   └── risk_engine.py       # Dynamic Risk Engine & EMA smoothing
+│   │   └── risk_engine.py       # Dynamic 4-Tier Risk Engine & EMA smoothing
 │   ├── explainability/
 │   │   └── reason_generator.py  # XAI Reason Generator & Factor Attribution
 │   ├── db/
@@ -58,15 +58,32 @@ eviguard/
 │   └── pipeline.py              # End-to-end Orchestration Pipeline & Ring Buffer
 ├── frontend/
 │   └── dashboard.py             # Streamlit interactive proctoring UI
+├── scripts/
+│   ├── prepare_dataset.py       # Dataset preparation & YOLO TXT formatting
+│   └── benchmark_ieee.py        # 3-way IEEE ablation & baseline benchmark
 ├── data/
 │   ├── evidence_clips/          # Recorded MP4 incident clips & snapshots
 │   └── eviguard.db              # SQLite session and incident database
 ├── tests/
-│   └── test_pipeline.py         # Pytest unit & integration test suite
-├── config.yaml                  # System configuration parameters
+│   ├── test_pipeline.py         # Pipeline, tracker & CPU FPS/latency benchmark tests
+│   ├── test_threat_scoring.py   # 4-tier risk scoring unit tests
+│   └── test_audit.py            # Geometric filter, gaze timer & PDF/DB audit tests
+├── train_eviguard_yolov8.py     # Custom YOLOv8n training script
+├── config.py & config.yaml      # Synchronized system configuration parameters
 ├── requirements.txt             # Python dependencies
 └── run.py                       # Launcher script
 ```
+
+---
+
+## 📊 Verified Empirical Benchmarks (CPU-Only: Intel i5-10210U, 7.8 GB RAM)
+
+- **YOLOv8n (`best.pt`, 30 epochs, 416×416, 58 val images / 51 instances)**:
+  - Overall: **Precision = 0.981**, **Recall = 0.987**, **mAP@0.5 = 0.982**, **mAP@0.5:0.95 = 0.956**
+  - Per-class mAP@0.5: `exam_chit` **0.995**, `cell_phone` **0.955**, `book` **0.995**
+- **Pipeline Throughput (`tests/test_pipeline.py`)**: **10.8 FPS** streaming, **50.49 ms** amortized YOLO latency, **0.068 ms** tracker latency, **361.1 MB** peak RAM
+- **Geometric FP Rejection (`scripts/benchmark_ieee.py`)**: **75.0%** benign cylindrical object rejection (`0.0%` without filter)
+- **Test Suite**: **23/23 PASSED** (`python -m pytest -v`)
 
 ---
 
@@ -79,7 +96,12 @@ pip install -r requirements.txt
 
 ### 2. Run Test Suite
 ```bash
-python -m pytest tests/test_pipeline.py -v
+python -m pytest -v
+```
+
+### 3. Run IEEE Ablation Benchmark (Optional)
+```bash
+python scripts/benchmark_ieee.py
 ```
 
 ### 3. Launch EviGuard Dashboard

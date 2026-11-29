@@ -1,8 +1,8 @@
-path: C:/Users/Kaushikan/Desktop/final year projecct/dataset
+path: C:/Users/HP/Downloads/Conference IEEE implementation/final-year-project-/dataset
 train: train/images
 val: val/images
 nc: 3
 names:
-- cheat_chit
+- exam_chit
 - cell_phone
 - book

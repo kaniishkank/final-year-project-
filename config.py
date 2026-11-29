@@ -109,7 +109,7 @@ CONFIG: Dict[str, Any] = {
         "pitch_down_limit": 22.0,  # Looking down at lap/desk
         "pitch_up_limit": -18.0,   # Looking up
         "roll_limit": 20.0,
-        "pose_sustained_frames": 45,  # >= 1.5s hold triggers critical alert
+        "pose_sustained_frames": 60,  # >= 2.0s hold triggers critical alert (synchronized with config.yaml gaze.prolonged_gaze_threshold_frames=60)
         "pose_cheat_prob_min": 0.85,
         "pose_cheat_prob_max": 0.90,
         "pose_integrity_penalty": 20.0,
