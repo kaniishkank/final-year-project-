@@ -16,7 +16,8 @@ detection:
   material_classes:
   - book
   - unauthorized paper/notes
-  model_path: sentinelvision_large.pt
+  model_path: best.pt
+  person_model_path: yolov8n.pt
   model_type: yolov8
   person_confidence_threshold: 0.28
   phone_confidence_threshold: 0.28

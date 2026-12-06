@@ -176,9 +176,9 @@ def create_pdf(output_filename: str):
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#1E3A8A'), spaceAfter=12))
 
     # Section 1: Accuracy Comparison Table
-    story.append(Paragraph("1. Comparative Accuracy & Speed Benchmarks (YOLO vs Other Models)", h1_style))
+    story.append(Paragraph("1. Comparative Architecture & Deployment Profile (YOLOv8n vs. Alternatives)", h1_style))
     story.append(Paragraph(
-        "In real-time edge applications such as online exam proctoring, a vision model must achieve high mean Average Precision (mAP) while maintaining a high frame rate (>25 FPS) on commodity hardware without excessive GPU reliance. Below is a comprehensive comparative evaluation against alternative computer vision architectures:",
+        "In real-time edge applications such as online exam proctoring, a vision model must achieve high mean Average Precision (mAP) while maintaining real-time responsiveness on commodity CPU laptops without dedicated GPUs. Below is a comparative architectural evaluation:",
         body_style
     ))
 
@@ -187,44 +187,44 @@ def create_pdf(output_filename: str):
         [
             Paragraph("Model Architecture", table_header_style),
             Paragraph("Type / Paradigm", table_header_style),
-            Paragraph("COCO mAP (50-95)", table_header_style),
-            Paragraph("Inference (CPU / GPU)", table_header_style),
+            Paragraph("Parameters / Footprint", table_header_style),
+            Paragraph("Target Hardware Profile", table_header_style),
             Paragraph("AI Proctoring Viability", table_header_style)
         ],
         [
-            Paragraph("<b>YOLO26 Nano (Ultralytics)</b>", table_cell_style),
-            Paragraph("Single-Stage (NMS-Free)", table_cell_style),
-            Paragraph("38.5%", table_cell_style),
-            Paragraph("<b>30–45 FPS (CPU)</b><br/>120+ FPS (GPU)", table_cell_style),
-            Paragraph("<font color='#059669'><b>Ideal</b></font> — Zero latency, ultra-lightweight (3.2M params).", table_cell_style)
+            Paragraph("<b>YOLOv8 Nano (Active Model)</b>", table_cell_style),
+            Paragraph("Single-Stage (Anchor-Free C2f)", table_cell_style),
+            Paragraph("3.01M params<br/>6.2 MB (<code>best.pt</code>)", table_cell_style),
+            Paragraph("CPU-Friendly (416x416)<br/>High-FPS GPU Capable", table_cell_style),
+            Paragraph("<font color='#059669'><b>Ideal (Deployed)</b></font> — Custom 30-epoch <code>best.pt</code> reaches 0.982 mAP@0.5.", table_cell_style)
         ],
         [
-            Paragraph("<b>YOLO26 / v11 Small</b>", table_cell_style),
-            Paragraph("Single-Stage (Anchor-Free)", table_cell_style),
-            Paragraph("46.8%", table_cell_style),
-            Paragraph("20–30 FPS (CPU)<br/>95+ FPS (GPU)", table_cell_style),
-            Paragraph("<font color='#059669'><b>High Accuracy</b></font> — Robust small object detection.", table_cell_style)
+            Paragraph("<b>YOLOv8 Small / Medium</b>", table_cell_style),
+            Paragraph("Single-Stage (Anchor-Free C2f)", table_cell_style),
+            Paragraph("11.2M / 25.9M params", table_cell_style),
+            Paragraph("Heavy on CPU<br/>Recommended for GPU", table_cell_style),
+            Paragraph("<font color='#D97706'><b>GPU Preferred</b></font> — Higher capacity, but ~3.7x-8.6x heavier for CPU-only laptops.", table_cell_style)
         ],
         [
             Paragraph("<b>Faster R-CNN (ResNet-50)</b>", table_cell_style),
             Paragraph("Two-Stage (RPN + RoI)", table_cell_style),
-            Paragraph("40.2%", table_cell_style),
-            Paragraph("4–8 FPS (CPU)<br/>18–25 FPS (GPU)", table_cell_style),
-            Paragraph("<font color='#DC2626'><b>Unsuitable</b></font> — Excessive lag; frames drop in live stream.", table_cell_style)
+            Paragraph("~41.8M params", table_cell_style),
+            Paragraph("Severe Lag on CPU<br/>GPU Required", table_cell_style),
+            Paragraph("<font color='#DC2626'><b>Unsuitable</b></font> — Two-stage proposal overhead causes live frame drops.", table_cell_style)
         ],
         [
             Paragraph("<b>SSD MobileNet v2</b>", table_cell_style),
             Paragraph("Single-Stage (Anchor-Based)", table_cell_style),
-            Paragraph("22.1% – 31.2%", table_cell_style),
-            Paragraph("30–40 FPS (CPU)<br/>70+ FPS (GPU)", table_cell_style),
-            Paragraph("<font color='#D97706'><b>Suboptimal</b></font> — Fails to detect partially occluded phones.", table_cell_style)
+            Paragraph("~4.3M params", table_cell_style),
+            Paragraph("Lightweight CPU", table_cell_style),
+            Paragraph("<font color='#D97706'><b>Suboptimal</b></font> — Anchor-based head struggles with rotated/occluded small chits.", table_cell_style)
         ],
         [
-            Paragraph("<b>RT-DETR (Baidu / Ultralytics)</b>", table_cell_style),
-            Paragraph("Vision Transformer (DETR)", table_cell_style),
-            Paragraph("53.1% – 54.8%", table_cell_style),
-            Paragraph("3–6 FPS (CPU)<br/>35–50 FPS (GPU)", table_cell_style),
-            Paragraph("<font color='#D97706'><b>GPU Only</b></font> — High precision, but requires heavy VRAM.", table_cell_style)
+            Paragraph("<b>RT-DETR (Vision Transformer)</b>", table_cell_style),
+            Paragraph("Transformer (DETR)", table_cell_style),
+            Paragraph("~32M+ params", table_cell_style),
+            Paragraph("VRAM / GPU Intensive", table_cell_style),
+            Paragraph("<font color='#D97706'><b>GPU Only</b></font> — High precision, but impractical on commodity CPU exam machines.", table_cell_style)
         ]
     ]
 
@@ -244,31 +244,32 @@ def create_pdf(output_filename: str):
     story.append(Spacer(1, 10))
 
     # Section 2: Core Advantages
-    story.append(Paragraph("2. Technical Advantages of YOLO26 in AI Proctoring", h1_style))
-    story.append(Paragraph("<b>1. Single-Stage Regression (Zero Latency):</b> Unlike two-stage detectors that generate regional proposals before classification, YOLO26 formulates object detection as a unified spatial regression problem with native NMS-free end-to-end inference (&lt;10ms).", bullet_style))
-    story.append(Paragraph("<b>2. Anchor-Free Head Architecture:</b> YOLO26 uses an anchor-free task-aligned assigner that predicts the center and dimensions directly. This significantly enhances detection of rotated smartphones, notebooks, and shifting candidate postures.", bullet_style))
-    story.append(Paragraph("<b>3. CPU and Edge Deployment:</b> The lightweight backbone (C2f feature fusion blocks) enables smooth 30 FPS inference on standard laptops without requiring a dedicated CUDA GPU.", bullet_style))
-    story.append(Paragraph("<b>4. Multi-Task Ecosystem:</b> Ultralytics YOLO26 provides a unified API supporting Object Detection, Pose Estimation, Hand Keypoint Tracking, and Instance Segmentation under a consistent interface.", bullet_style))
+    story.append(Paragraph("2. Technical Advantages of YOLOv8 Nano in AI Proctoring", h1_style))
+    story.append(Paragraph("<b>1. Single-Stage Regression (Low CPU Latency):</b> Unlike two-stage detectors that generate regional proposals before classification, YOLOv8n formulates object detection as a unified spatial regression problem with lightweight C2f blocks.", bullet_style))
+    story.append(Paragraph("<b>2. Anchor-Free Head Architecture:</b> YOLOv8n uses an anchor-free task-aligned assigner that predicts center offsets and box dimensions directly, enhancing detection of rotated smartphones, books, and exam chits.", bullet_style))
+    story.append(Paragraph("<b>3. CPU Edge Deployment:</b> With 3.01M parameters and a 6.2 MB checkpoint (<code>best.pt</code>), YOLOv8n runs reliably on commodity CPU-only hardware (416x416 input) without requiring a CUDA GPU.", bullet_style))
+    story.append(Paragraph("<b>4. Factory-Pattern Extensibility:</b> <code>DetectorFactory</code> wraps Ultralytics models behind <code>BaseDetector</code>, supporting seamless upgrades to YOLOv8s, YOLO11n, or future Ultralytics checkpoints.", bullet_style))
 
     story.append(Spacer(1, 10))
 
-    # Section 3: Implementing YOLO26 / Future Models
-    story.append(Paragraph("3. Implementing YOLO26 in EviGuard", h1_style))
+    # Section 3: Implementing YOLOv8n in EviGuard
+    story.append(Paragraph("3. Implementing YOLOv8n & Custom Weights in EviGuard", h1_style))
     story.append(Paragraph(
-        "<b>Model Lineage & Architecture:</b> The <b>EviGuard</b> proctoring engine natively integrates <b>YOLO26</b> via the Ultralytics framework. The codebase is engineered with a decoupled <b>Factory Pattern Architecture</b> (<code>DetectorFactory</code>) that guarantees 100% plug-and-play compatibility across all YOLO versions.",
+        "<b>Model Lineage & Architecture:</b> The <b>EviGuard</b> proctoring engine integrates <b>YOLOv8 Nano</b> via Ultralytics (<code>ultralytics 8.4.138</code>) and PyTorch. A dual-model runtime pairs COCO-pretrained <code>yolov8n.pt</code> (person/intruder and gadget tracking) with custom 30-epoch <code>best.pt</code> (<code>exam_chit</code>, <code>cell_phone</code>, <code>book</code>).",
         body_style
     ))
 
     # Step-by-step Callout Box
     callout_data = [[
         Paragraph(
-            "<b>How YOLO26 is Integrated in EviGuard:</b><br/>"
-            "<b>Step 1:</b> Checkpoints (<code>yolo26n.pt</code> and <code>yolo26n-pose.pt</code>) reside in the root workspace.<br/>"
-            "<b>Step 2:</b> <code>config.yaml</code> configures the YOLO26 engine:<br/>"
+            "<b>How YOLOv8n is Integrated in EviGuard:</b><br/>"
+            "<b>Step 1:</b> Custom 30-epoch weights (<code>best.pt</code>) and base COCO weights (<code>yolov8n.pt</code>) reside in the workspace.<br/>"
+            "<b>Step 2:</b> <code>config.yaml</code> configures the detection engine:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<code>detection:</code><br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<code>model_type: 'yolo26'</code>&nbsp;&nbsp;# Active YOLO26 engine<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<code>model_path: 'yolo26n.pt'</code>&nbsp;&nbsp;# Points to YOLO26 model checkpoint<br/>"
-            "<b>Step 3:</b> <code>DetectorFactory</code> and <code>EviGuardPipeline</code> automatically load the model weights, initialize inference tensors, and bind detections directly to the live HUD and Risk Scoring Engine.",
+            "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<code>model_type: 'yolov8'</code>&nbsp;&nbsp;# Active Ultralytics YOLOv8 engine<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<code>model_path: 'best.pt'</code>&nbsp;&nbsp;# Custom 3-class malpractice weights<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<code>person_model_path: 'yolov8n.pt'</code>&nbsp;&nbsp;# Person &amp; secondary gadget detector<br/>"
+            "<b>Step 3:</b> <code>DetectorFactory</code>, <code>EviGuardRobustEngine</code>, and <code>EviGuardPipeline</code> fuse YOLO detections with MediaPipe 3D Pose/Hands, CustomTracker, and the 4-Tier EMA Risk Engine.",
             callout_style
         )
     ]]
@@ -285,9 +286,9 @@ def create_pdf(output_filename: str):
     story.append(Spacer(1, 10))
 
     # Section 4: Training Datasets Analysis
-    story.append(Paragraph("4. Dataset & Pretraining Analysis for YOLO26", h1_style))
+    story.append(Paragraph("4. Dataset & Fine-Tuning Analysis for EviGuard YOLOv8n", h1_style))
     story.append(Paragraph(
-        "YOLO26 base pretrained models (<code>yolo26n.pt</code>) are trained on extensive multi-million image benchmarks:",
+        "EviGuard combines large-scale COCO/ImageNet pretraining in <code>yolov8n.pt</code> with a curated 288-image proctoring fine-tuning dataset (<code>dataset/data.yaml</code>):",
         body_style
     ))
 
@@ -300,16 +301,16 @@ def create_pdf(output_filename: str):
             Paragraph("Role in Model Pipeline", table_header_style)
         ],
         [
-            Paragraph("<b>MS COCO 2017</b><br/>(Microsoft Common Objects in Context)", table_cell_style),
-            Paragraph("<b>330,000+ total images</b><br/>&bull; 118,287 Train<br/>&bull; 5,000 Validation<br/>&bull; 40,670 Test", table_cell_style),
-            Paragraph("<b>1.5 Million+</b> bounding box instances across <b>80 classes</b>.<br/><i>(Includes Person, Phone, Book, Laptop)</i>", table_cell_style),
-            Paragraph("<b>Primary Object Detection Training:</b> Enables real-time classification and localization of candidates and unauthorized electronic items.", table_cell_style)
+            Paragraph("<b>MS COCO 2017</b><br/>(Pretraining Base)", table_cell_style),
+            Paragraph("<b>330,000+ total images</b><br/>&bull; 118,287 Train<br/>&bull; 5,000 Validation", table_cell_style),
+            Paragraph("<b>1.5M+</b> bounding boxes across <b>80 classes</b> (Person, Phone, Book, Laptop).", table_cell_style),
+            Paragraph("<b>Base Pretraining &amp; Person Tracking:</b> Powers <code>yolov8n.pt</code> candidate and secondary-person detection.", table_cell_style)
         ],
         [
-            Paragraph("<b>ImageNet-1k</b><br/>(Visual Recognition Challenge)", table_cell_style),
-            Paragraph("<b>1,280,000+</b> high-resolution training images", table_cell_style),
-            Paragraph("<b>1,000 categories</b> covering diverse real-world textures and objects.", table_cell_style),
-            Paragraph("<b>Backbone Feature Pretraining:</b> Initializes convolutional weights with rich multi-scale visual representations prior to COCO fine-tuning.", table_cell_style)
+            Paragraph("<b>EviGuard Custom Dataset</b><br/>(<code>dataset/data.yaml</code>)", table_cell_style),
+            Paragraph("<b>288 images total</b><br/>&bull; 230 Train (158 pos, 72 neg)<br/>&bull; 58 Val (39 pos, 19 neg)", table_cell_style),
+            Paragraph("<b>257 instances</b> across <b>3 classes</b>: <code>exam_chit</code>, <code>cell_phone</code>, <code>book</code>.", table_cell_style),
+            Paragraph("<b>30-Epoch Domain Fine-Tuning:</b> Produces <code>best.pt</code> (0.982 mAP@0.5, 0.965 mAP@0.5:0.95) with hard-negative FP suppression.", table_cell_style)
         ]
     ]
 
@@ -329,9 +330,9 @@ def create_pdf(output_filename: str):
 
     # Section 5: Summary for Final Year Project
     story.append(Paragraph("5. Summary & Academic Justification for EviGuard", h1_style))
-    story.append(Paragraph("<b>1. Proven Balance:</b> YOLO26 provides the highest accuracy-to-compute ratio among modern detectors, making it the premier choice for real-time edge monitoring.", bullet_style))
-    story.append(Paragraph("<b>2. Extensibility:</b> Because the system employs an abstract <code>BaseDetector</code> interface, any architecture can be loaded with zero modification to business logic.", bullet_style))
-    story.append(Paragraph("<b>3. Zero-Lag Multi-Modal Integration:</b> YOLO26 detections seamlessly fuse with MediaPipe 3D Head Pose, Gaze Estimator, and Dynamic Risk Scoring Engine for immediate incident flagging.", bullet_style))
+    story.append(Paragraph("<b>1. Proven Balance:</b> YOLOv8 Nano provides the best accuracy-to-compute ratio for CPU-only proctoring clients, achieving 0.982 mAP@0.5 with only 3.01M parameters.", bullet_style))
+    story.append(Paragraph("<b>2. Extensibility:</b> Because the system employs an abstract <code>BaseDetector</code> interface, newer Ultralytics architectures can be swapped in via configuration with zero modification to business logic.", bullet_style))
+    story.append(Paragraph("<b>3. Multi-Modal Integration:</b> YOLOv8n detections seamlessly fuse with MediaPipe 3D Head Pose (solvePnP), Hand Landmarks, CustomTracker, and the 4-Tier EMA Risk Engine for explainable audit reporting.", bullet_style))
 
     doc.build(story, canvasmaker=NumberedCanvas)
     print(f"Reference PDF successfully created at: {output_filename}")

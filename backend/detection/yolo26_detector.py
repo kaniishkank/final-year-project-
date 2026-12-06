@@ -506,13 +506,11 @@ def apply_nms_suppression(detections: List[DetectionResult], iou_threshold: floa
 
 
 class YOLO26Detector(BaseDetector):
-    """Real-time object detector powered by Ultralytics YOLOv8m with OpenCV CLAHE pre-processing."""
+    """Real-time object detector powered by Ultralytics YOLOv8n (and custom best.pt) with OpenCV CLAHE pre-processing."""
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         super().__init__(config)
-        self.model_path = self.config.get("model_path", "yolov8n.pt")
-        if not self.model_path or "best.pt" in str(self.model_path):
-            self.model_path = "yolov8n.pt"
+        self.model_path = self.config.get("model_path", "yolov8n.pt") or "yolov8n.pt"
         self.iou_threshold = float(self.config.get("iou_threshold", 0.28))
         self.imgsz = int(self.config.get("imgsz", 416))
         self.augment = bool(self.config.get("augment", False))
@@ -545,10 +543,10 @@ class YOLO26Detector(BaseDetector):
         return apply_clahe_preprocessing(frame)
 
     def _load_model(self):
-        """Attempts to load the standard yolov8n.pt model."""
+        """Loads the configured YOLO weights (custom best.pt or standard yolov8n.pt)."""
         try:
             from ultralytics import YOLO
-            target = self.model_path if (self.model_path and os.path.exists(self.model_path) and "best.pt" not in self.model_path) else "yolov8n.pt"
+            target = self.model_path if (self.model_path and os.path.exists(self.model_path)) else "yolov8n.pt"
             logger.info(f"Loading YOLO detector model from {target}...")
             self.model = YOLO(target)
             logger.info(f"YOLO detector model ({target}) loaded successfully via Ultralytics.")
@@ -725,7 +723,7 @@ class YOLO26Detector(BaseDetector):
             # Apply OpenCV CLAHE pre-processing on Luminance channel
             proc_frame = self.apply_clahe(frame) if self.enable_clahe else frame
 
-            # Single-pass high-speed YOLO inference with yolov8m.pt, conf=0.15, iou=0.28, imgsz=self.imgsz, augment=False
+            # Single-pass high-speed YOLOv8n inference, conf=0.15, iou=0.28, imgsz=self.imgsz, augment=False
             results = self.model.predict(
                 source=proc_frame,
                 imgsz=self.imgsz,
@@ -754,6 +752,9 @@ class YOLO26Detector(BaseDetector):
                 boxes = r.boxes
                 if boxes is None or len(boxes) == 0:
                     continue
+                is_custom_model = any(
+                    "chit" in str(n).lower() for n in getattr(r, "names", {}).values()
+                )
 
                 for i in range(len(boxes)):
                     box = boxes.xyxy[i].cpu().numpy().tolist()  # [x1, y1, x2, y2]
@@ -782,11 +783,12 @@ class YOLO26Detector(BaseDetector):
                         if box not in person_boxes:
                             person_boxes.append(box)
 
-                    # 2. Validation for Cell Phone (Class 67 in COCO, or Class 1 in custom model)
+                    # 2. Validation for Cell Phone (Class 67 in COCO, or Class 1 in custom best.pt)
                     elif cls_name in ("cell phone", "phone", "mobile phone", "telephone", "cell_phone") or (
                         "phone" in cls_name and "head" not in cls_name and "ear" not in cls_name
                     ):
-                        if conf < max(0.60, self.phone_conf_threshold):
+                        min_phone_conf = self.phone_conf_threshold if is_custom_model else max(0.60, self.phone_conf_threshold)
+                        if conf < min_phone_conf:
                             continue
 
                         # Frame size gate: A smartphone cannot cover oversized region (>35% frame or >65% height)
@@ -800,13 +802,15 @@ class YOLO26Detector(BaseDetector):
                         cls_name = "cell phone"
                         cls_id = 67
 
-                    # 3. Validation for Book / Paper / Notes (COCO Class 73, or Class 0 in best.pt)
+                    # 3. Validation for Book / Paper / Notes (COCO Class 73, or Class 2 in custom best.pt)
                     elif cls_name in ("book", "notebook") or ("book" in cls_name):
                         if conf < self.book_conf_threshold:
                             continue
 
-                        # Minimum Size Gate for Books: area >= 28,000 px² and width >= 150 px
-                        if box_area < 28000.0 or bw < 150.0:
+                        # Minimum Size Gate for Books: custom model allows smaller desk books (>= 4,000 px²); COCO uses >= 28,000 px²
+                        min_book_area = 4000.0 if is_custom_model else 28000.0
+                        min_book_w = 50.0 if is_custom_model else 150.0
+                        if box_area < min_book_area or bw < min_book_w:
                             continue
 
                         # Reject door top / background wall frames
@@ -867,7 +871,7 @@ class YOLO26Detector(BaseDetector):
                     elif cls_name in ("exam_chit", "chit", "cheating-paper", "cheating_paper", "paper", "cheating", "cheat_chit", "cheat chit"):
                         if conf < self.book_conf_threshold:
                             continue
-                        if not self._is_valid_exam_chit(frame, box, person_boxes=person_boxes):
+                        if not is_custom_model and not self._is_valid_exam_chit(frame, box, person_boxes=person_boxes):
                             continue
                         cls_name = "unauthorized paper/notes"
                         cls_id = 73

@@ -76,14 +76,16 @@ eviguard/
 
 ---
 
-## 📊 Verified Empirical Benchmarks (CPU-Only: Intel i5-10210U, 7.8 GB RAM)
+## 📊 Verified Empirical Benchmarks (CPU-Only Execution)
 
-- **YOLOv8n (`best.pt`, 30 epochs, 416×416, 58 val images / 51 instances)**:
-  - Overall: **Precision = 0.981**, **Recall = 0.987**, **mAP@0.5 = 0.982**, **mAP@0.5:0.95 = 0.956**
+- **YOLOv8n (`best.pt`, 30 epochs, 416×416, 230 train / 58 val images, 51 val instances)**:
+  - Epoch 30 Overall: **Precision = 0.991**, **Recall = 0.987**, **mAP@0.5 = 0.982**, **mAP@0.5:0.95 = 0.965**
   - Per-class mAP@0.5: `exam_chit` **0.995**, `cell_phone` **0.955**, `book` **0.995**
-- **Pipeline Throughput (`tests/test_pipeline.py`)**: **10.8 FPS** streaming, **50.49 ms** amortized YOLO latency, **0.068 ms** tracker latency, **361.1 MB** peak RAM
-- **Geometric FP Rejection (`scripts/benchmark_ieee.py`)**: **75.0%** benign cylindrical object rejection (`0.0%` without filter)
-- **Test Suite**: **23/23 PASSED** (`python -m pytest -v`)
+- **IEEE 3-Way Ablation Benchmark (`scripts/benchmark_ieee.py`, `imgsz=416`)**:
+  - **Proposed EviGuard (Stride-3 + Geo-Filter + MediaPipe + EMA)**: **9.6 FPS** (`103.74 ms/frame`, **40.13 ms** amortized YOLO, **0.124 ms** tracker, **8.91 ms** alert trigger), **Precision = 0.9600**, **Recall = 0.9412**, **75.0%** FP-suite rejection (3/3 benign distractors rejected)
+  - **Baseline 2 (Raw YOLOv8n Stride-1)**: **4.0 FPS** (`249.37 ms/frame`), `0.0%` benign FP rejection
+  - **Baseline 1 (Haar + HSV Heuristic)**: **1.8 FPS** (`566.31 ms/frame`), `Precision = 0.2286`, `Recall = 0.1569`
+- **Test Suite**: **32/32 PASSED** (`python -m pytest -v`)
 
 ---
 

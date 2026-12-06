@@ -109,6 +109,18 @@ def load_gt(label_path, w=FRAME_W, h=FRAME_H):
     return gt
 
 
+def _map_det_class_id(det: DetectionResult) -> int:
+    """Map detector output class names / IDs onto dataset evaluation IDs {0, 1, 2}."""
+    name = (det.class_name or "").lower()
+    if "chit" in name or "paper" in name or "notes" in name:
+        return 0
+    if "phone" in name:
+        return 1
+    if "book" in name or "notebook" in name:
+        return 2
+    return det.class_id
+
+
 def eval_detections(all_gt, all_preds, iou_thresh=0.5):
     """
     Compute overall and per-class Precision, Recall from lists of ground-truth
@@ -121,7 +133,7 @@ def eval_detections(all_gt, all_preds, iou_thresh=0.5):
     for gt_boxes, preds in zip(all_gt, all_preds):
         matched_gt = set()
         for det in preds:
-            cid = det.class_id
+            cid = _map_det_class_id(det)
             if cid not in per_class:
                 continue
             matched = False
@@ -268,7 +280,7 @@ def run_baseline2(val_pairs):
     for frame, lp in val_pairs:
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         t0 = time.perf_counter()
-        results = model.predict(frame, imgsz=640, conf=CONF_THRESH, verbose=False)
+        results = model.predict(frame, imgsz=416, conf=CONF_THRESH, verbose=False)
         lat = (time.perf_counter() - t0) * 1000
         latencies.append(lat)
 
@@ -295,7 +307,7 @@ def run_baseline2(val_pairs):
     for _ in range(N_SYNTHETIC):
         frame = np.random.randint(0, 255, (FRAME_H, FRAME_W, 3), dtype=np.uint8)
         t0 = time.perf_counter()
-        _ = model.predict(frame, imgsz=640, conf=CONF_THRESH, verbose=False)
+        _ = model.predict(frame, imgsz=416, conf=CONF_THRESH, verbose=False)
         latencies.append((time.perf_counter() - t0) * 1000)
 
     per_class, prec, rec = eval_detections(all_gt, all_preds)
@@ -336,6 +348,7 @@ def run_proposed(val_pairs):
         "phone_min_w": 8.0, "phone_min_h": 8.0,
         "phone_min_aspect_ratio": 1.0, "phone_max_aspect_ratio": 3.2,
         "phone_confidence_threshold": CONF_THRESH,
+        "book_confidence_threshold": CONF_THRESH,
         "person_confidence_threshold": CONF_THRESH,
         "confidence_threshold": CONF_THRESH,
         "iou_threshold": CONF_THRESH,
@@ -366,19 +379,17 @@ def run_proposed(val_pairs):
 
     ram_start = ram_mb()
 
-    last_raw_preds = []  # cache latest YOLO detections for eval (raw, pre-tracker)
     for fi, (frame, lp) in enumerate(val_pairs):
         t_frame = time.perf_counter()
         is_det_frame = (fi % STRIDE == 0)
 
-        # Detection (every STRIDE frames)
+        # Detection (every STRIDE frames for streaming throughput measurement)
         yolo_t = 0.0
         if is_det_frame:
             t0 = time.perf_counter()
             raw_preds = detector.detect(frame)
             yolo_t = (time.perf_counter() - t0) * 1000
             yolo_lats.append(yolo_t)
-            last_raw_preds = raw_preds  # cache for eval
             t0 = time.perf_counter()
             tracked = tracker.update(raw_preds)
             tracker_lats.append((time.perf_counter() - t0) * 1000)
@@ -395,9 +406,11 @@ def run_proposed(val_pairs):
             alert_latencies.append((time.perf_counter() - t_frame) * 1000)
 
         latencies.append((time.perf_counter() - t_frame) * 1000)
+
+    # Evaluate detector accuracy cleanly on all validation images (apples-to-apples with Baselines)
+    for frame, lp in val_pairs:
         all_gt.append(load_gt(lp))
-        # Use raw YOLO detections (pre-tracker) for P/R eval so exam object classes are preserved
-        all_preds.append(last_raw_preds)
+        all_preds.append(detector.detect(frame))
 
     # Geometric FP rejection test
     fp_test_frame = np.zeros((FRAME_H, FRAME_W, 3), dtype=np.uint8)

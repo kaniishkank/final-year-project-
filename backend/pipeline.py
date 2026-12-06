@@ -135,14 +135,15 @@ class EviGuardPipeline:
         self.config_path = config_path
         self.config = self._load_config(config_path)
 
-        # Initialize Modules - Clean Production Architecture (Rhaman44 / AaravMehta Standard)
+        # Initialize Modules — COCO YOLOv8n for person/gadget tracking + custom 30-epoch best.pt for malpractice items
         det_cfg = dict(self.config.get("detection", {}))
-        det_cfg["model_path"] = "yolov8n.pt"
-        det_cfg["imgsz"] = 416
-        det_cfg["iou_threshold"] = 0.28
-        det_cfg["augment"] = False
-        det_cfg["enable_clahe"] = False
-        det_cfg["enable_paper_heuristic"] = False
+        robust_model_path = det_cfg.get("model_path", "best.pt")
+        det_cfg["model_path"] = det_cfg.get("person_model_path", "yolov8n.pt")
+        det_cfg["imgsz"] = int(det_cfg.get("imgsz", 416))
+        det_cfg["iou_threshold"] = float(det_cfg.get("iou_threshold", 0.28))
+        det_cfg["augment"] = bool(det_cfg.get("augment", False))
+        det_cfg["enable_clahe"] = bool(det_cfg.get("enable_clahe", False))
+        det_cfg["enable_paper_heuristic"] = bool(det_cfg.get("enable_paper_heuristic", False))
         det_cfg["confidence_threshold"] = float(self.config.get("detection", {}).get("confidence_threshold", 0.28))
         det_cfg["phone_confidence_threshold"] = float(self.config.get("detection", {}).get("phone_confidence_threshold", 0.28))
         det_cfg["book_confidence_threshold"] = float(self.config.get("detection", {}).get("book_confidence_threshold", 0.28))
@@ -153,7 +154,7 @@ class EviGuardPipeline:
         self.detector = DetectorFactory.create_detector(model_type, det_cfg)
         
         self.tracker = CustomTracker(self.config.get("tracking", {}))
-        self.robust_engine = EviGuardRobustEngine()
+        self.robust_engine = EviGuardRobustEngine(model_path=robust_model_path)
         self.pose_gaze = PoseGazeEstimator(self.config.get("pose_gaze", {}))
         self.risk_engine = RiskEngine(self.config.get("risk_engine", {}))
         self.reason_gen = ReasonGenerator(self.config.get("explainability", {}))

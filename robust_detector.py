@@ -88,14 +88,16 @@ class EviGuardRobustEngine:
     UNIFIED_THREAT = 95
     UNIFIED_COLOR = (0, 0, 255)  # BGR Red
 
-    def __init__(self):
-        candidate_weights = [
-            "paper_chit_detector.pt",
-            "sentinelvision_large.pt",
-            "sentinelvision_yolov8n.pt",
-            "yolov8n.pt"
-        ]
-        weights_path = next((p for p in candidate_weights if os.path.exists(p)), "yolov8n.pt")
+    def __init__(self, model_path: Optional[str] = None):
+        candidate_weights = []
+        if model_path:
+            candidate_weights.append(model_path)
+        candidate_weights.extend([
+            "best.pt",
+            "backend/weights/best.pt",
+            "yolov8n.pt",
+        ])
+        weights_path = next((p for p in candidate_weights if p and os.path.exists(p)), "yolov8n.pt")
         self.model = YOLO(weights_path)
 
         self.device = "cuda:0" if torch.cuda.is_available() else "cpu"

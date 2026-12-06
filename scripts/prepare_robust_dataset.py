@@ -159,9 +159,9 @@ def prepare_robust_dataset():
             pass
 
     # 3. Verify that positive samples have correct classes:
-    # 0: cheat_chit, 1: cell_phone, 2: book
+    # 0: exam_chit, 1: cell_phone, 2: book
     # Update data.yaml
-    classes = ["cheat_chit", "cell_phone", "book"]
+    classes = ["exam_chit", "cell_phone", "book"]
     data_yaml_path = os.path.join(dataset_dir, "data.yaml")
     yaml_content = {
         "path": dataset_dir.replace("\\", "/"),
