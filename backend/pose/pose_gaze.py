@@ -90,7 +90,9 @@ class HandSignallingDetector:
                 import mediapipe as mp
                 from mediapipe.tasks import python
                 from mediapipe.tasks.python import vision
-                base_options = python.BaseOptions(model_asset_path=task_model_path)
+                with open(task_model_path, "rb") as f:
+                    model_bytes = f.read()
+                base_options = python.BaseOptions(model_asset_buffer=model_bytes)
                 options = vision.HandLandmarkerOptions(base_options=base_options, num_hands=2)
                 self.task_detector = vision.HandLandmarker.create_from_options(options)
                 logger.info(f"MediaPipe Tasks HandLandmarker initialized successfully from {task_model_path}.")
@@ -411,7 +413,9 @@ class PoseGazeEstimator:
                 import mediapipe as mp
                 from mediapipe.tasks import python
                 from mediapipe.tasks.python import vision
-                base_options = python.BaseOptions(model_asset_path=task_model_path)
+                with open(task_model_path, "rb") as f:
+                    model_bytes = f.read()
+                base_options = python.BaseOptions(model_asset_buffer=model_bytes)
                 options = vision.FaceLandmarkerOptions(
                     base_options=base_options,
                     output_face_blendshapes=False,

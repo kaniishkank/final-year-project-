@@ -20,7 +20,8 @@ if not hasattr(mp, "solutions"):
             if os.path.exists(face_task):
                 from mediapipe.tasks import python
                 from mediapipe.tasks.python import vision
-                base = python.BaseOptions(model_asset_path=face_task)
+                with open(face_task, "rb") as f:
+                    base = python.BaseOptions(model_asset_buffer=f.read())
                 opt = vision.FaceLandmarkerOptions(base_options=base, num_faces=max_num_faces)
                 self.detector = vision.FaceLandmarker.create_from_options(opt)
             else:
@@ -47,7 +48,8 @@ if not hasattr(mp, "solutions"):
             if os.path.exists(hand_task):
                 from mediapipe.tasks import python
                 from mediapipe.tasks.python import vision
-                base = python.BaseOptions(model_asset_path=hand_task)
+                with open(hand_task, "rb") as f:
+                    base = python.BaseOptions(model_asset_buffer=f.read())
                 opt = vision.HandLandmarkerOptions(base_options=base, num_hands=max_num_hands)
                 self.detector = vision.HandLandmarker.create_from_options(opt)
             else:
