@@ -38,30 +38,30 @@
   - **Loss Weights:** `box: 7.5`, `cls: 0.5`, `dfl: 1.5`
   - **Data Augmentations:** `mosaic: 1.0`, `mixup: 0.15`, `copy_paste: 0.1`, `auto_augment: randaugment`, `fliplr: 0.5`, `scale: 0.5`, `hsv_h: 0.015`, `hsv_s: 0.7`, `hsv_v: 0.4`, `erasing: 0.4`
 
-### 2.2 30-Epoch Validation Results (`results.csv` & PR/F1 Curves)
-- **Overall Precision (Epoch 30):** `0.991` (`0.99104`)
-- **Overall Recall (Epoch 30):** `0.987` (`0.98667`)
-- **Overall mAP@0.5:** `0.982` (`0.98167`)
-  - `exam_chit`: **`0.995`**
-  - `cell_phone`: **`0.955`**
-  - `book`: **`0.995`**
-- **Overall mAP@0.5:0.95:** `0.965` (`0.96497`)
-- **Peak F1 Score:** `0.98` at confidence threshold `0.904`
-- **Final Validation Losses (Epoch 30):** `val/box_loss = 0.272`, `val/cls_loss = 0.370`, `val/dfl_loss = 0.829`
+### 2.2 30-Epoch Validation & Unseen Held-Out Test Results (`yolov8_clean_split`)
+- **Validation Set (`43` images, `38` instances, used for checkpoint selection):** Precision = `0.9900`, Recall = `1.0000`, mAP@0.5 = `0.9950`, mAP@0.5:0.95 = `0.9508`
+- **Unseen Held-Out Test Set (`43` images, `38` instances):**
+  - **Overall Precision:** `0.9893`
+  - **Overall Recall:** `1.0000`
+  - **Overall mAP@0.5:** `0.9950` (`exam_chit`: `0.9950`, `cell_phone`: `0.9950`, `book`: `0.9950`)
+  - **Overall mAP@0.5:0.95:** `0.9368` (`exam_chit`: `0.9404`, `cell_phone`: `0.9644`, `book`: `0.9056`)
+- **Peak Test F1 Score:** `0.9962` at confidence threshold `0.7708`
+- **Final Validation Losses (Epoch 30):** `val/box_loss = 0.310`, `val/cls_loss = 0.455`, `val/dfl_loss = 0.807`
 
 ### 2.3 Training & Evaluation Artifacts
-- **Production Checkpoint:** `runs/detect/eviguard_checkpoints/yolov8_perfect/` (`best.pt` synced to root and `backend/weights/best.pt`), with publication figures archived in `docs/figures/` (`results.png`, `BoxPR_curve.png`, `BoxF1_curve.png`, `confusion_matrix_normalized.png`).
+- **Production Checkpoint:** `runs/detect/eviguard_checkpoints/yolov8_clean_split/` (`best.pt`, `3,006,233` fused params, `8.1 GFLOPs`, `6.2 MB`, synced to root and `backend/weights/best.pt`), with held-out test curves archived in `docs/figures/` (`results.png`, `BoxPR_curve.png`, `BoxF1_curve.png`, `confusion_matrix_normalized.png`).
 - **Repository Cleanup:** Abandoned partial runs (`yolo11n_compare`, `test_speed`, `yolo11n.pt`, `scripts/train_yolo11n_compare.py`) were removed; no YOLOv8 Medium (`yolov8m`) training or weights exist in this project.
 
 ---
 
-## 3. Dataset Composition & Engineering Pipeline
+## 3. Dataset Composition & Leak-Free Split Protocol
 
 - **Pretraining Foundation:** MS COCO 2017 (80 classes) / ImageNet pretrained weights in `yolov8n.pt`.
 - **Original Baseline Dataset (`exam_dataset/` & `dataset.zip`):** 50 images total (40 train, 10 val; 0 hard-negative background frames).
-- **Expanded Custom Dataset (`dataset/data.yaml` — 5.76× larger):** **288 images total** (`230 train` + `58 val`), **257 annotated bounding-box instances** (`206 train` + `51 val`):
-  - **Training Set (230 images):** 158 positive images + **72 negative background images** (empty `.txt` label files: `70 bg_neg_train_*` + 2 empty samples). Positive composition: `40 exam_train_*`, `119 train_sample_*` (composited desk/room scenes via `scripts/build_comprehensive_dataset.py`), `1 real_frame_301.jpg`. Class instances: `exam_chit = 76`, `cell_phone = 89`, `book = 41`.
-  - **Validation Set (58 images):** 39 positive images + **19 negative background images** (`18 bg_neg_val_*` + 1 empty sample). Positive composition: `10 exam_val_*`, `29 val_sample_*`, `1 val_real_frame_301.jpg`. Class instances: `exam_chit = 16`, `cell_phone = 25`, `book = 10`.
+- **Audited Leak-Free Dataset (`dataset/data.yaml`, `scripts/audit_and_split_dataset.py`):** **287 unique images** (after removing 1 exact duplicate `val_real_frame_301.jpg` == `real_frame_301.jpg`), **256 annotated bounding-box instances**, split 70 / 15 / 15 with `0` SHA-256 or perceptual `bg_neg` cluster cross-split leakage:
+  - **Training Set (201 images, 180 boxes):** 138 positive + 63 negative backgrounds (`34 exam_*`, `104 sample_*`, `62 bg_neg_*`, `1 real_frame_301.jpg`). Class instances: `exam_chit = 66`, `cell_phone = 79`, `book = 35`.
+  - **Validation Set (43 images, 38 boxes):** 29 positive + 14 negative backgrounds (`8 exam_*`, `22 sample_*`, `13 bg_neg_*`). Class instances: `exam_chit = 13`, `cell_phone = 17`, `book = 8`.
+  - **Held-Out Test Set (43 images, 38 boxes):** 29 positive + 14 negative backgrounds (`8 exam_*`, `22 sample_*`, `13 bg_neg_*`). Class instances: `exam_chit = 13`, `cell_phone = 17`, `book = 8`.
 - **Hard-Negative Injection (`scripts/prepare_robust_dataset.py`):** Extracts room, window-grill, torso-shadow, and empty-desk crops with brightness/contrast/CLAHE jitter to eliminate false positives in real webcam rooms.
 
 ---
@@ -106,19 +106,25 @@
 
 ---
 
-## 6. Verified Empirical Benchmarks & Test Results (Post-Fix)
+## 6. Verified Empirical Benchmarks & Test Results (Post-Audit)
 
-### 6.1 Automated Test Suite (`python -m pytest -v`)
-- **Result:** **32 / 32 PASSED** (`41.98 s`) covering `tests/test_audit.py`, `tests/test_directive_engine.py`, `tests/test_pipeline.py`, `tests/test_reporting.py`, and `tests/test_threat_scoring.py`.
+### 6.1 Automated Test Suite (`python -m pytest tests/ -v`)
+- **Result:** **32 / 32 PASSED** (`12.82 s`) covering `tests/test_audit.py`, `tests/test_directive_engine.py`, `tests/test_pipeline.py`, `tests/test_reporting.py`, and `tests/test_threat_scoring.py`.
 
-### 6.2 Three-Way IEEE Ablation Benchmark (`scripts/benchmark_ieee.py`, `scripts/benchmark_results.json`)
-| Metric | Baseline-1 (Haar+HSV) | Baseline-2 (Raw YOLOv8n) | Proposed (EviGuard) |
-|---|---:|---:|---:|
-| **Avg Streaming FPS** | 1.8 | 4.0 | **9.6** |
-| **Avg Frame Latency (ms)** | 566.31 | 249.37 | **103.74** |
-| **Amortized YOLO Latency (ms)** | 566.31 | 249.37 | **40.13** |
-| **Tracker Latency (ms)** | N/A | N/A | **0.124** |
-| **Overall Precision** | 0.2286 | 0.9615 | **0.9600** |
-| **Overall Recall** | 0.1569 | 0.9804 | **0.9412** |
-| **FP Rejection (Benign Suite)** | N/A | 0.0% (0/4) | **75.0% (3/4; 3/3 benign rejected)** |
-| **Peak Process RAM (MB)** | 513.4 | 496.4 | 631.2 |
+### 6.2 Controlled 12-Arm IEEE Ablation Benchmark (`scripts/benchmark_ieee.py`, `scripts/benchmark_results.json`)
+Evaluated on the unseen **43-image held-out test set** across **5 repeated runs × 129 frames/run** (`645` frames/arm) on `Intel Core i5-1135G7 @ 2.40 GHz` (`PyTorch 2.13.0+cpu`, `imgsz=416`, `conf=0.28`):
+
+| Configuration Arm | Avg FPS (Mean ± SD) | Avg Latency ms (Mean ± SD) | Peak RAM MB (Mean ± SD) | Precision / Recall | Neg. Spec. (14) | Geo-FP Reject (24) |
+|---|---:|---:|---:|---:|---:|---:|
+| **Baseline-1: Classical HSV+Edge** | 144.84 ± 11.91 | 6.94 ± 0.54 | 313.3 ± 0.0 | 0.2419 / 0.3947 | 5/14 (35.7%) | N/A |
+| **Baseline-2: Raw YOLOv8n (Stride 1)** | 19.75 ± 7.55 | 55.25 ± 15.35 | 432.1 ± 1.2 | 1.0000 / 1.0000 | 14/14 | 0.0% (0/24) |
+| **Baseline-3: Raw YOLOv8n (Stride 3)** | 56.77 ± 8.97 | 17.91 ± 2.36 | 432.6 ± 0.5 | 1.0000 / 1.0000 | 14/14 | 0.0% (0/24) |
+| **Isolation: Stride-3 + Geo-Filter** | 56.87 ± 9.11 | 17.90 ± 2.47 | 432.4 ± 0.2 | 1.0000 / 0.8947 | 14/14 | **100.0% (24/24)** |
+| **Isolation: Parallel Threading (S1)** | 11.74 ± 0.49 | 85.27 ± 3.72 | 615.2 ± 1.0 | 1.0000 / 1.0000 | 14/14 | 0.0% (0/24) |
+| **Isolation: Tracker Only (S1)** | 17.14 ± 1.46 | 58.73 ± 5.54 | 432.5 ± 0.6 | 1.0000 / 1.0000 | 14/14 | 0.0% (0/24) |
+| **Full EviGuard (Stride 1)** | 11.63 ± 0.21 | 86.00 ± 1.59 | 613.4 ± 0.8 | 1.0000 / 0.8947 | 14/14 | **100.0% (24/24)** |
+| **Full EviGuard (Stride 3 Default)** | **35.11 ± 4.32** | **28.78 ± 3.11** | **614.1 ± 0.7** | **1.0000 / 0.8947** | **14/14** | **100.0% (24/24)** |
+| **EviGuard (S3) w/o Verification** | 34.80 ± 2.45 | 28.85 ± 2.04 | 614.4 ± 0.3 | 1.0000 / 1.0000 | 14/14 | 0.0% (0/24) |
+| **EviGuard (S3) w/o Temporal Voting** | 35.19 ± 2.97 | 28.57 ± 2.23 | 614.4 ± 0.5 | 1.0000 / 0.8947 | 14/14 | **100.0% (24/24)** |
+| **EviGuard (S3) w/o Tracker** | 34.63 ± 3.14 | 29.05 ± 2.37 | 614.2 ± 1.0 | 1.0000 / 0.8947 | 14/14 | **100.0% (24/24)** |
+| **EviGuard (S3) w/o Verif. & Pose** | 58.08 ± 11.30 | 17.65 ± 2.77 | 432.7 ± 0.4 | 1.0000 / 1.0000 | 14/14 | 0.0% (0/24) |

@@ -1,6 +1,7 @@
-path: C:/Users/HP/Downloads/Conference IEEE implementation/final-year-project-/dataset
+path: dataset
 train: train/images
 val: val/images
+test: test/images
 nc: 3
 names:
 - exam_chit

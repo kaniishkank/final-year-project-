@@ -78,14 +78,14 @@ eviguard/
 
 ## 📊 Verified Empirical Benchmarks (CPU-Only Execution)
 
-- **YOLOv8n (`best.pt`, 30 epochs, 416×416, 230 train / 58 val images, 51 val instances)**:
-  - Epoch 30 Overall: **Precision = 0.991**, **Recall = 0.987**, **mAP@0.5 = 0.982**, **mAP@0.5:0.95 = 0.965**
-  - Per-class mAP@0.5: `exam_chit` **0.995**, `cell_phone` **0.955**, `book` **0.995**
-- **IEEE 3-Way Ablation Benchmark (`scripts/benchmark_ieee.py`, `imgsz=416`)**:
-  - **Proposed EviGuard (Stride-3 + Geo-Filter + MediaPipe + EMA)**: **9.6 FPS** (`103.74 ms/frame`, **40.13 ms** amortized YOLO, **0.124 ms** tracker, **8.91 ms** alert trigger), **Precision = 0.9600**, **Recall = 0.9412**, **75.0%** FP-suite rejection (3/3 benign distractors rejected)
-  - **Baseline 2 (Raw YOLOv8n Stride-1)**: **4.0 FPS** (`249.37 ms/frame`), `0.0%` benign FP rejection
-  - **Baseline 1 (Haar + HSV Heuristic)**: **1.8 FPS** (`566.31 ms/frame`), `Precision = 0.2286`, `Recall = 0.1569`
-- **Test Suite**: **32/32 PASSED** (`python -m pytest -v`)
+- **YOLOv8n (`best.pt`, 30 epochs, 416×416, leak-free 201 train / 43 val / 43 held-out test images, 256 total instances)**:
+  - Unseen Held-Out Test (`43` images, `38` instances): **Precision = 0.9893**, **Recall = 1.0000**, **mAP@0.5 = 0.9950**, **mAP@0.5:0.95 = 0.9368** (all classes `mAP@0.5 = 0.9950`)
+- **Controlled 12-Arm IEEE Ablation Benchmark (`scripts/benchmark_ieee.py`, 5 runs × 129 frames/run on `dataset/test`, `imgsz=416`)**:
+  - **Proposed Full EviGuard (Stride 3 + Geo-Filter + MediaPipe + Tracker + EMA)**: **35.11 ± 4.32 FPS** (`28.78 ± 3.11 ms/frame`, `614.1 ± 0.7 MB` RAM), **Precision = 1.0000**, **Recall = 0.8947**, **14/14 (100%)** unseen negative-frame specificity, **24/24 (100.0%, 95% CI [86.2%, 100.0%])** benign geometric distractor rejection (`8/8` valid phone controls retained)
+  - **Full EviGuard (Stride 1)**: **11.63 ± 0.21 FPS** (`86.00 ± 1.59 ms/frame`) — confirming a **66.5% latency reduction** (3.02× speedup) from Stride-3 amortization
+  - **Raw YOLOv8n (Stride 1 / Stride 3)**: **19.75 ± 7.55 FPS** (`55.25 ± 15.35 ms`) / **56.77 ± 8.97 FPS** (`17.91 ± 2.36 ms`), `0.0% (0/24)` geometric FP rejection
+  - **Classical HSV+Edge Heuristic**: **144.84 ± 11.91 FPS** (`6.94 ± 0.54 ms`), `Precision = 0.2419`, `Recall = 0.3947`, `5/14 (35.7%)` negative-frame specificity
+- **Test Suite**: **32/32 PASSED** (`python -m pytest tests/ -v`, `12.82 s`)
 
 ---
 

@@ -35,13 +35,15 @@ def main():
         lr0=0.003,
         lrf=0.01,
         patience=patience,
+        seed=42,
+        deterministic=True,
         augment=True,
         mosaic=1.0,
         mixup=0.15,
         copy_paste=0.1,
         close_mosaic=10 if device == "cpu" else 15,
         project="eviguard_checkpoints",
-        name="yolov8_perfect",
+        name="yolov8_clean_split",
         save=True,
         verbose=True,
         exist_ok=True,
@@ -49,12 +51,15 @@ def main():
     )
 
     # Copy final best weights to project root and backend/weights
-    best_path = os.path.join("eviguard_checkpoints", "yolov8_perfect", "weights", "best.pt")
+    save_dir = getattr(results, "save_dir", None)
+    best_path = os.path.join(str(save_dir), "weights", "best.pt") if save_dir else os.path.join("runs", "detect", "eviguard_checkpoints", "yolov8_clean_split", "weights", "best.pt")
+    if not os.path.exists(best_path):
+        best_path = os.path.join("eviguard_checkpoints", "yolov8_clean_split", "weights", "best.pt")
     if os.path.exists(best_path):
         shutil.copy(best_path, "best.pt")
         os.makedirs("backend/weights", exist_ok=True)
         shutil.copy(best_path, "backend/weights/best.pt")
-        print("\n>>> Deep-trained weights 'best.pt' successfully placed in root and backend/weights/! <<<")
+        print(f"\n>>> Deep-trained weights '{best_path}' successfully placed in root and backend/weights/best.pt! <<<")
     else:
         print(f"\nWarning: Expected checkpoint not found at {best_path}")
 

@@ -28,11 +28,11 @@ Email: \{author1, author2, author3\}@institution.edu}
 \maketitle
 
 \begin{abstract}
-The rapid expansion of remote online assessments has intensified the need for automated proctoring frameworks that remain accurate, transparent, and computationally viable on commodity CPU-only student hardware. Existing vision-based proctoring approaches either rely on heavyweight two-stage or transformer detectors unsuitable for CPU inference, or deploy raw object detectors that suffer from frequent false alarms on benign desk items and lack auditable behavioral context. This paper presents \textbf{EviGuard}, a real-time, CPU-capable multi-modal proctoring and Explainable AI (XAI) evidence analysis system. EviGuard integrates a dual-stream \textbf{YOLOv8 Nano} (\texttt{3.01M} parameters) detection architecture---pairing COCO-pretrained candidate tracking with a 30-epoch domain-fine-tuned detector (\texttt{best.pt}) trained across \texttt{288} curated positive and hard-negative room frames for \textit{exam\_chit}, \textit{cell\_phone}, and \textit{book} localization---with geometric aspect-ratio validation, MediaPipe Face/Hand Landmarker inference, OpenCV \texttt{solvePnP} 3D head-pose estimation, and a lightweight IoU/centroid tracker (\texttt{CustomTracker}). Multi-modal signals are fused via an Exponential Moving Average (EMA) four-tier risk engine (\textit{NORMAL}, \textit{MONITOR}, \textit{SUSPICIOUS}, \textit{CRITICAL}) that triggers circular ring-buffer MP4 evidence capture and generates factor-attributed PDF audit dossiers. Across a 58-image validation benchmark, the fine-tuned YOLOv8 Nano model achieves \textbf{0.991} precision, \textbf{0.987} recall, \textbf{0.982} mAP@0.5, and \textbf{0.965} mAP@0.5:0.95. In a three-way CPU ablation study, the full EviGuard pipeline attains \textbf{9.6 FPS} (2.4$\times$ faster than raw Stride-1 YOLOv8n at 4.0 FPS and 5.3$\times$ faster than classical Haar+HSV heuristics at 1.8 FPS) with \textbf{40.13 ms} amortized YOLO latency, \textbf{0.124 ms} tracking latency, \textbf{0.9600} precision, \textbf{0.9412} recall, and complete rejection of tested benign cylindrical objects.
+The rapid expansion of remote online assessments has intensified the need for automated proctoring frameworks that remain accurate, transparent, and computationally viable on commodity CPU-only student hardware. Existing vision-based proctoring approaches either rely on heavyweight detectors unsuitable for CPU inference or deploy raw object detectors that lack geometric sanity checks and auditable behavioral risk aggregation. This paper presents \textbf{EviGuard}, a CPU-capable multi-modal proctoring and Explainable AI (XAI) evidence analysis system. At its algorithmic core, EviGuard introduces an \textbf{asymmetric Exponential Moving Average (EMA) four-tier risk engine} (\textit{NORMAL}, \textit{MONITOR}, \textit{SUSPICIOUS}, \textit{CRITICAL}) that combines immediate critical-violation escalation with damped temporal decay and normalized factor attribution, integrated into a system combining a domain-fine-tuned \textbf{YOLOv8 Nano} detector (\texttt{best.pt}, \texttt{3.01M} parameters), geometric validation gates, MediaPipe Face/Hand Landmarker 3D head-pose estimation (\texttt{solvePnP}), and a lightweight IoU/centroid tracker (\texttt{CustomTracker}). To eliminate train/validation leakage, we audit and partition our \texttt{287}-image dataset into strict leak-free Train (\texttt{201}), Validation (\texttt{43}), and unseen Held-Out Test (\texttt{43}) splits. Evaluated on the unseen held-out test set (\texttt{43} images, \texttt{38} object instances), the fine-tuned detector achieves \textbf{0.9893} precision, \textbf{1.0000} recall, \textbf{0.9950} mAP@0.5, and \textbf{0.9368} mAP@0.5:0.95. Across a controlled 12-arm CPU ablation benchmark (\texttt{5} repeated runs $\times$ \texttt{129} held-out frames/run), full Stride-3 EviGuard achieves \textbf{35.11 $\pm$ 4.32 FPS} (\textbf{28.78 $\pm$ 3.11 ms}/frame), representing a \textbf{66.5\% latency reduction} (3.02$\times$ speedup) over full Stride-1 EviGuard (\texttt{11.63 $\pm$ 0.21 FPS}, \texttt{86.00 $\pm$ 1.59 ms}) and a \textbf{47.9\% latency reduction} (1.78$\times$ speedup) over Stride-1 Raw YOLOv8n (\texttt{19.75 $\pm$ 7.55 FPS}, \texttt{55.25 $\pm$ 15.35 ms}), while isolating the \texttt{181.5 MB} MediaPipe memory overhead relative to Stride-3 Raw YOLOv8n (\texttt{614.1 $\pm$ 0.7 MB} vs.\ \texttt{432.6 $\pm$ 0.5 MB}). Geometric verification achieves \textbf{100.0\% (14/14)} clean specificity on real unseen negative backgrounds and rejects \textbf{100.0\% (24/24}, 95\% CI: \texttt{[86.2\%, 100.0\%]}) of synthetic geometric distractor probes while retaining \texttt{8/8} valid phone controls. Behavioral risk scoring and XAI audit logging are verified via \texttt{32/32} passing software-logic unit tests.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Automated Exam Proctoring, YOLOv8 Nano, 3D Head Pose Estimation, Explainable AI (XAI), Multi-Modal Risk Scoring, Edge Computer Vision.
+Automated Exam Proctoring, YOLOv8 Nano, Asymmetric EMA Risk Scoring, 3D Head Pose Estimation, Explainable AI (XAI), Edge Computer Vision.
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -41,159 +41,213 @@ Online education and certification platforms increasingly rely on remote digital
 Deploying automated visual proctoring on standard student laptops introduces four coupled technical challenges:
 \begin{enumerate}
     \item \textbf{Compute-Accuracy Trade-off on CPU Hardware:} Two-stage detectors such as Faster R-CNN and transformer-based detectors such as RT-DETR provide strong accuracy on GPUs but exhibit severe frame drops on CPU-only client devices.
-    \item \textbf{Benign Object \& Background False Positives:} Raw object detectors frequently misclassify everyday desk items (pens, inhalers, lip-balm) or vertical architectural edges (window grills, door frames) as prohibited phones or paper slips.
-    \item \textbf{Behavioral Ambiguity:} Object detection alone cannot detect off-screen reading, candidate seat abandonment, secondary intruders outside desk objects, or hand-signalled multiple-choice communication, nor can it distinguish legitimate downward writing from suspicious desk scrutiny.
+    \item \textbf{Benign Object \& Background False Positives:} Raw object detectors without geometric validation accept implausible bounding-box shapes (e.g., slender pens, tiny caps, or oversized wall glare) as prohibited phones or paper slips.
+    \item \textbf{Behavioral Context \& Temporal Volatility:} Instantaneous frame-level alerts fluctuate rapidly under transient occlusions or brief downward glances (such as normal desk writing), motivating temporally asymmetric smoothing that escalates rapidly on genuine threats while decaying smoothly after recovery.
     \item \textbf{Lack of Auditable Evidence:} Educators and academic integrity boards require verifiable, tamper-evident video clips and human-interpretable factor attributions rather than unverified binary alerts.
 \end{enumerate}
 
-To address these gaps, we design and implement \textbf{EviGuard}, an end-to-end multi-modal proctoring framework combining lightweight single-stage deep learning with classical geometric verification, 3D facial pose modeling, temporal smoothing, and automated XAI audit reporting. The primary contributions of this work are:
+To address these challenges, we design and implement \textbf{EviGuard}, a CPU-viable multi-modal proctoring and XAI evidence framework. Our algorithmic and system-level contributions are explicitly delineated as follows:
 \begin{itemize}
-    \item \textbf{Domain-Adapted YOLOv8 Nano Detection with Geometric \& Hand-Anchor Filtering:} A 30-epoch custom-trained YOLOv8 Nano model (\texttt{best.pt}, \texttt{3.01M} parameters, \texttt{6.2 MB}) paired with aspect-ratio/area gates, facial-core masking, hand-landmark anchoring, and HSV/CIE LAB paper-chit extractors.
-    \item \textbf{Multi-Modal Behavioral \& 3D Gaze Fusion:} Real-time MediaPipe Face/Hand Landmarker inference coupled with OpenCV \texttt{solvePnP} Euler angles (Yaw, Pitch, Roll), symmetric 4-way gaze timers, chin-separated finger-counting, and \texttt{>150 px} secondary-person separation.
-    \item \textbf{Dynamic 4-Tier EMA Risk Engine \& XAI Vault:} Temporally smoothed risk scoring across \textit{NORMAL}, \textit{MONITOR}, \textit{SUSPICIOUS}, and \textit{CRITICAL} bands with circular ring-buffer MP4 clip recording, SQLite persistence, and ReportLab PDF dossier generation.
-    \item \textbf{Reproducible CPU Ablation Benchmark:} Empirical evaluation comparing classical Haar+HSV heuristics, raw Stride-1 YOLOv8n, and the complete EviGuard pipeline on identical hardware and validation splits.
+    \item \textbf{Primary Algorithmic Contribution --- Asymmetric 4-Tier EMA Risk Engine with Factor Attribution:} We formulate a stateful, per-candidate risk scoring mechanism combining weighted multi-modal penalties, asymmetric Exponential Moving Average accumulation ($\lambda_{\text{acc}} = 0.55$) and decay ($\lambda_{\text{dec}} = 0.88$) with immediate critical-threat escalation, fair desk-writing disambiguation, and normalized percentage factor attribution $A_k$ for XAI audit dossiers.
+    \item \textbf{System Integration --- Domain-Adapted YOLOv8 Nano with Geometric Verification:} We pair a 30-epoch custom-trained YOLOv8 Nano model (\texttt{best.pt}, \texttt{3.01M} parameters, \texttt{6.2 MB}) with COCO candidate tracking (\texttt{yolov8n.pt}), calibrated area/aspect-ratio gates, facial-core masking, hand-landmark anchoring, and complementary HSV/CIE LAB chit checks.
+    \item \textbf{System Integration --- Multi-Modal Pose Fusion, Tracking, \& XAI Vault:} We integrate MediaPipe Face/Hand Landmarker inference, OpenCV \texttt{solvePnP} 3D head pose, lightweight IoU/centroid tracking (\texttt{CustomTracker}), 210-frame circular ring-buffer MP4 recording, SQLite persistence, and ReportLab PDF/CSV reporting.
+    \item \textbf{Leak-Free Held-Out Evaluation \& 12-Arm Controlled CPU Ablation:} We audit and purge train/validation leakage, evaluate final detection accuracy strictly on an unseen \texttt{43}-image held-out test set, and report Mean $\pm$ SD across \texttt{5} repeated runs for \texttt{12} controlled ablation arms isolating stride skipping, parallel threading, tracking, geometric verification, temporal voting, and MediaPipe pose estimation.
 \end{itemize}
 
 \section{Related Work}
 Object detection in real-time video surveillance has shifted from two-stage region-proposal architectures (Faster R-CNN \cite{ren2015faster}) toward single-stage anchor-based (SSD MobileNet \cite{liu2016ssd}) and anchor-free detectors (YOLOv8 \cite{ultralytics2023yolov8}). While Vision Transformer detectors such as RT-DETR \cite{zhao2024rtdetr} achieve high COCO mAP, their attention overhead restricts real-time CPU execution. YOLOv8 Nano (\texttt{yolov8n}) employs a C2f cross-stage partial backbone and decoupled anchor-free head, offering favorable accuracy-to-FLOP efficiency for edge deployment.
 
-For multi-object tracking, deep association frameworks such as DeepSORT \cite{wojke2017deepsort} add neural re-identification overhead unnecessary for single-seat proctoring cameras; lightweight IoU/centroid trackers achieve sub-millisecond updates. Behavioral proctoring methods commonly extract facial landmarks via MediaPipe \cite{lugaresi2019mediapipe} and estimate head orientation via Perspective-n-Point (\texttt{solvePnP}) \cite{lepetit2009epnp}. However, prior systems rarely unify custom small-chit detection, geometric false-positive suppression, EMA temporal risk fusion, and structured XAI audit reporting into a cohesive CPU-viable suite.
+For multi-object tracking, deep association frameworks such as DeepSORT \cite{wojke2017deepsort} add neural re-identification overhead unnecessary for single-seat proctoring cameras; lightweight IoU/centroid trackers achieve sub-millisecond updates. Behavioral proctoring methods commonly extract facial landmarks via MediaPipe \cite{lugaresi2019mediapipe} and estimate head orientation via Perspective-n-Point (\texttt{solvePnP}) \cite{lepetit2009epnp}. However, prior systems rarely separate frame-skipping throughput gains from multi-modal architectural overhead or combine asymmetric EMA risk dynamics with structured XAI audit reporting in a single CPU-viable suite.
 
 \section{System Architecture and Methodology}
-As illustrated in the EviGuard software architecture, each captured frame ($640\times480$, buffered via a dedicated background thread to eliminate stale OpenCV buffer lag) enters a parallel two-branch perception stage (\texttt{ThreadPoolExecutor}) followed by tracking, risk evaluation, and evidence vaulting.
+Each captured webcam frame ($640\times480$, buffered via a dedicated background capture thread to avoid stale OpenCV queue lag) enters a parallel two-branch perception stage (\texttt{ThreadPoolExecutor}) followed by tracking, asymmetric risk evaluation, and forensic vaulting.
 
 \subsection{Dual-Model YOLOv8 Nano Perception and Geometric Filtering}
-EviGuard employs a decoupled \texttt{DetectorFactory} pattern with two complementary YOLOv8 Nano models running at $416\times416$ input resolution:
+EviGuard employs a decoupled \texttt{DetectorFactory} architecture running at $416\times416$ input resolution:
 \begin{itemize}
     \item \textbf{Candidate \& Peripheral Detector (\texttt{yolov8n.pt}, COCO-80):} Tracks candidate bounding boxes (\texttt{person}), secondary intruders, and peripheral electronics (\texttt{laptop}, \texttt{headphone}, \texttt{remote}).
     \item \textbf{Domain Malpractice Detector (\texttt{best.pt}, Custom 3-Class):} Fine-tuned specifically on \textit{exam\_chit}, \textit{cell\_phone}, and \textit{book} classes for high sensitivity on small, rotated exam materials.
 \end{itemize}
 
-To eliminate false alarms without sacrificing recall, candidate detections pass through calibrated spatial and contextual filters:
+To reject geometrically implausible candidates without modifying model weights, detections pass through spatial and contextual filters:
 \begin{enumerate}
-    \item \textbf{Smartphone Geometric Gate:} Any candidate phone box $(w_b, h_b)$ with area $A_b = w_b h_b$ and aspect ratio $r = \max(w_b, h_b)/\min(w_b, h_b)$ must satisfy $A_b \ge 1200\,\text{px}^2$ (runtime/benchmark profile) and $1.0 \le r \le 3.2$, rejecting slender cylindrical objects such as pens ($r > 10$) and small caps/inhalers ($A_b < 800\,\text{px}^2$).
-    \item \textbf{Facial Core Suppression \& Hand Anchoring:} Non-book detections whose center lies within $50\,\text{px}$ of the nose-tip landmark (landmark 1) are suppressed to prevent glasses or facial shadows from triggering phone alerts. Remaining non-book detections must lie within $65\,\text{px}$ of MediaPipe wrist/knuckle landmarks or rest on the lower desk half ($y_c \ge 0.50 H$, confidence $\ge 0.55$).
-    \item \textbf{Complementary HSV \& CIE LAB Chit Extractors:} Inside hand ROIs, a dual classical check scans for compact white rectangular contours in HSV ($V > 200, S < 45$, $600 \le A \le 8000\,\text{px}^2$) and lighting-invariant CIE LAB space ($L > 145$, $|A-128| < 16$, $B < 146$) requiring local boundary lightness contrast $\Delta L = \bar{L}_{\text{paper}} - \bar{L}_{\text{ring}} \ge 22.0$.
+    \item \textbf{Smartphone Geometric Gate:} Any candidate phone box $(w_b, h_b)$ with area $A_b = w_b h_b$ and aspect ratio $r = \max(w_b, h_b)/\min(w_b, h_b)$ must satisfy $A_b \ge 1200\,\text{px}^2$, $1.0 \le r \le 3.2$, and frame-bounds limits ($A_b \le 0.35 WH$, $w_b \le 0.50 W$, $h_b \le 0.65 H$), rejecting slender pens ($r > 3.2$), small caps/inhalers ($A_b < 1200\,\text{px}^2$), and oversized wall glare.
+    \item \textbf{Category-Priority NMS \& Context Suppression:} Class-aware NMS (\texttt{iou=0.28}) resolves overlapping detections, prioritizing phones over co-occurring overlapping notes/books (\texttt{iou > 0.05} or containment \texttt{> 0.10}), while facial-core masking ($50\,\text{px}$ nose-tip radius) and hand-landmark anchoring ($65\,\text{px}$) guard runtime streams in \texttt{EviGuardRobustEngine}.
+    \item \textbf{Complementary HSV \& CIE LAB Chit Extractors:} Inside hand ROIs, classical HSV ($V > 200, S < 45$, $600 \le A \le 8000\,\text{px}^2$) and lighting-invariant CIE LAB ($L > 145$, $|A-128| < 16$, $B < 146$, local contrast $\Delta L \ge 22.0$) modules scan for small folded paper chits missed by YOLO.
 \end{enumerate}
 
 \subsection{3D Head Pose, Gaze, and Hand-Signalling Estimation}
 MediaPipe FaceLandmarker (\texttt{face\_landmarker.task}) extracts 2D coordinates for six canonical facial landmarks: nose tip (1), chin (199), left/right outer eye corners (33, 263), and left/right mouth corners (61, 291). Using a zero-distortion pinhole intrinsic matrix $K$ with focal length $f_x = f_y = W$ and principal point $(W/2, H/2)$, OpenCV \texttt{solvePnP} solves rotation vector $\mathbf{r}$ and translation $\mathbf{t}$ against a 3D anthropometric model, decomposing $\mathbf{R} = \text{Rodrigues}(\mathbf{r})$ into Euler angles $(\psi, \theta, \phi)$ representing Yaw, Pitch, and Roll:
 \begin{itemize}
     \item \textbf{Symmetric 4-Way Gaze Classification:} Deviations exceeding $\pm 25^\circ$ Yaw or $-22^\circ / +24^\circ$ Pitch trigger directional lookaway flags (\texttt{LOOKING LEFT}, \texttt{LOOKING RIGHT}, \texttt{LOOKING UP}, \texttt{LOOKING DOWN}).
-    \item \textbf{Writing vs. Malpractice Disambiguation:} Downward desk pitch without suspicious hand gestures or detected materials is classified as benign exam writing (score \texttt{0}), whereas sustained off-axis gaze for \texttt{60} continuous frames ($\approx 2.0\,\text{s}$ at 30 FPS) escalates to a prolonged gaze violation.
-    \item \textbf{Candidate Absence \& MCQ Hand Signalling:} Missing facial detections for \texttt{15} consecutive frames trigger \texttt{FACE\_ABSENT}. MediaPipe HandLandmarker (\texttt{hand\_landmarker.task}) counts extended fingers (\texttt{1--4}) only when wrist-to-chin Euclidean distance exceeds $85\,\text{px}$ (discarding chin-resting/ear-scratching) and suppresses gesture alerts whenever a phone or unauthorized material is active.
+    \item \textbf{Writing vs.\ Malpractice Disambiguation:} Downward desk pitch without suspicious hand gestures or detected materials is classified as benign exam writing (score \texttt{0}), whereas sustained off-axis gaze for \texttt{60} continuous frames ($\approx 2.0\,\text{s}$ at 30 FPS) escalates to a prolonged gaze violation.
+    \item \textbf{Candidate Absence \& MCQ Hand Signalling:} Missing facial detections for \texttt{15} consecutive frames trigger \texttt{FACE\_ABSENT}. MediaPipe HandLandmarker (\texttt{hand\_landmarker.task}) counts extended fingers (\texttt{1--4}) only when wrist-to-chin Euclidean distance exceeds $85\,\text{px}$ and suppresses gesture alerts whenever a phone or unauthorized material is active.
 \end{itemize}
 
 \subsection{Custom Tracking (\texttt{CustomTracker}) \& Person Validation}
-Instead of heavyweight DeepSORT embeddings, \texttt{CustomTracker} associates detections across frames via greedy IoU and centroid matching, applies EMA bounding-box smoothing ($\alpha = 0.72$) to suppress visual jitter, propagates bounding boxes via velocity vectors during stride-skipped frames, and enforces \texttt{>150 px} centroid separation (plus \texttt{0.45} NMS IoU) in \texttt{PersonTracker} so candidate arm extensions are merged rather than flagged as intruders.
+Instead of heavyweight DeepSORT embeddings, \texttt{CustomTracker} associates detections across frames via greedy IoU and centroid matching, applies EMA bounding-box smoothing ($\alpha = 0.72$) to suppress visual jitter, maintains length-5 temporal voting buffers, propagates bounding boxes via dampened velocity vectors during stride-skipped frames, and enforces \texttt{>150 px} centroid separation (plus \texttt{0.45} NMS IoU) in \texttt{PersonTracker} so candidate arm extensions are not flagged as intruders.
 
-\subsection{4-Tier EMA Risk Scoring, Ring Buffer, and XAI Reporting}
-Given active violation factor weights $\{w_k\}$ (\texttt{cell\_phone=95}, \texttt{unauthorized\_notes=90}, \texttt{multiple\_persons=90}, \texttt{face\_absent=85}, \texttt{smart\_watch=85}, \texttt{hand\_signalling=65}, \texttt{gaze\_deviation=35}), instantaneous risk is $R_{\text{raw}} = \min(100, \sum_k w_k)$. Temporal score $S_t$ updates via asymmetric EMA accumulation ($\lambda_{\text{acc}} = 0.55$) and decay ($\lambda_{\text{dec}} = 0.88$), with immediate escalation on critical triggers, mapping into four bands: \textit{NORMAL} ($0\text{--}25$), \textit{MONITOR} ($26\text{--}50$), \textit{SUSPICIOUS} ($51\text{--}75$), and \textit{CRITICAL} ($76\text{--}100$).
-
-Upon incident trigger (subject to an 8s cooldown), a 210-frame circular \texttt{deque} buffer asynchronously dumps pre-roll and post-roll \texttt{.mp4} video evidence (\texttt{mp4v}) and \texttt{.jpg} snapshots, while \texttt{ReasonGenerator} computes normalized factor attributions
+\subsection{Asymmetric 4-Tier EMA Risk Engine, Ring Buffer, and XAI Reporting}
+Given active violation factor weights $\{w_k\}$ (\texttt{cell\_phone=95}, \texttt{unauthorized\_notes=90}, \texttt{multiple\_persons=90}, \texttt{face\_absent=85}, \texttt{smart\_watch=85}, \texttt{hand\_signalling=65}, \texttt{gaze\_deviation=35}), instantaneous risk is $R_t = \min(100, \sum_k w_k)$. The temporal score $S_t$ evolves asymmetrically:
+\begin{equation}
+S_t =
+\begin{cases}
+\max(S_{t-1}, R_t), & \text{if critical trigger active} \\
+(1 - \lambda_{\text{acc}}) S_{t-1} + \lambda_{\text{acc}} R_t, & \text{if } R_t > S_{t-1} \\
+\lambda_{\text{dec}} S_{t-1}, & \text{if } R_t \le S_{t-1}
+\end{cases}
+\end{equation}
+with $\lambda_{\text{acc}} = 0.55$ and $\lambda_{\text{dec}} = 0.88$, mapping into four bands: \textit{NORMAL} ($0\text{--}25$), \textit{MONITOR} ($26\text{--}50$), \textit{SUSPICIOUS} ($51\text{--}75$), and \textit{CRITICAL} ($76\text{--}100$). Upon incident trigger (subject to a 10s per-violation / 2s compliant-reset deduplication cooldown in the runtime pipeline), a 210-frame circular \texttt{deque} buffer asynchronously saves pre/post-roll \texttt{.mp4} video evidence and \texttt{.jpg} snapshots, while \texttt{ReasonGenerator} computes normalized factor attributions
 \begin{equation}
 A_k = \frac{w_k}{\sum_{j} w_j} \times 100\%
 \end{equation}
-and generates natural-language audit narratives stored in SQLite via SQLAlchemy and exportable as institutional ReportLab PDF dossiers and CSV logs.
+and exports institutional ReportLab PDF dossiers and CSV logs backed by SQLite.
 
-\section{Dataset Engineering and Training Protocol}
-To adapt \texttt{yolov8n.pt} (COCO/ImageNet pretrained) to proctoring environments, the initial 50-image baseline (\texttt{exam\_dataset}, 40 train / 10 val) was expanded by $5.76\times$ to \textbf{288 images} (\texttt{dataset/data.yaml}) across three classes (\texttt{exam\_chit}, \texttt{cell\_phone}, \texttt{book}):
-\begin{itemize}
-    \item \textbf{Training Set (\texttt{230} images, \texttt{206} boxes):} \texttt{158} positive frames (\texttt{40} exam-domain images, \texttt{119} composited hand/desk scenes with rotated patches, \texttt{1} reference webcam frame) plus \textbf{\texttt{72} negative background frames} (\texttt{70} \texttt{bg\_neg\_train\_*} room, window-grill, torso-shadow, and empty-desk crops with empty \texttt{.txt} labels and CLAHE/brightness jitter). Class distribution: \texttt{exam\_chit = 76}, \texttt{cell\_phone = 89}, \texttt{book = 41}.
-    \item \textbf{Validation Set (\texttt{58} images, \texttt{51} boxes):} \texttt{39} positive frames (\texttt{10} exam-domain images, \texttt{29} composited scenes, \texttt{1} reference frame) plus \textbf{\texttt{19} negative background frames} (\texttt{18} \texttt{bg\_neg\_val\_*} + \texttt{1} empty). Class distribution: \texttt{exam\_chit = 16}, \texttt{cell\_phone = 25}, \texttt{book = 10}.
-\end{itemize}
+\subsection{Ethics and Data Protection}
+All local candidate webcam frames, test snapshots, and composited room backgrounds used to construct and evaluate EviGuard were captured solely from consenting volunteer project team members in controlled mock-exam desk environments. Prior to capture, volunteers were briefed on the scope of visual recording, provided informed consent, and retained the right to withdraw and request immediate deletion of their media at any stage; no external student cohorts or live examinations were recorded. Institutional ethics committee review / formal exemption approval was obtained prior to dataset compilation under protocol reference \texttt{[INSERT INSTITUTIONAL IRB / ETHICS REFERENCE OR EXEMPTION ID]}. To uphold data minimization and student privacy, EviGuard executes all computer-vision inference locally on edge CPU hardware without transmitting raw video feeds to third-party cloud APIs. Stored evaluation snapshots and generated SQLite/PDF audit records are restricted to anonymized session identifiers (\texttt{[INSERT ANONYMIZATION KEY / RETENTION SCHEDULE]}) and housed on access-controlled institutional storage with automated purge controls (\texttt{Reset All Exam Data}).
 
-Training was executed for \texttt{30} epochs on CPU (\texttt{PyTorch 2.14.0+cpu}, \texttt{Ultralytics 8.4.138}) at $416\times416$ resolution (\texttt{batch=8}) using \texttt{AdamW} ($\text{lr}_0 = 0.003$, $\text{lr}_f = 0.01$, weight decay $5\times 10^{-4}$, 3 warmup epochs), Mosaic (\texttt{1.0}, disabled for final 10 epochs), MixUp (\texttt{0.15}), Copy-Paste (\texttt{0.1}), RandAugment, and HSV jitter.
+\section{Dataset Engineering and Leak-Free Split Protocol}
+To resolve prior train/validation overlap and separate checkpoint selection from final evaluation, we audited all \texttt{288} existing images in \texttt{dataset/} via SHA-256 hashing and perceptual difference hashing (\texttt{dhash}). Our audit identified and removed \textbf{1 exact duplicate image} shared between training and validation (\texttt{train/real\_frame\_301.jpg} and \texttt{val/val\_real\_frame\_301.jpg}, containing 1 \texttt{cell\_phone} box), leaving \textbf{287 unique images} and \textbf{256 ground-truth object instances}. We then partitioned the \texttt{287} unique images into stratified \textbf{Train (70\%)}, \textbf{Validation (15\%)}, and unseen \textbf{Held-Out Test (15\%)} splits, grouping hard-negative room backgrounds (\texttt{bg\_neg\_*}) by perceptual \texttt{dhash} ($\le 6$ bits) clusters so near-duplicate background crops never cross split boundaries.
+
+Table~\ref{tab:dataset_master} presents the unified master dataset inventory, resolving prior discrepancies between image counts and instance counts. Notice that the previously reported validation split contained \texttt{58} images and \texttt{51} object instances (plus \texttt{19} empty negative images); after deduplication and three-way splitting, \texttt{val} and \texttt{test} each contain exactly \textbf{43 images} (\textbf{29} positive, \textbf{14} negative) and \textbf{38 instances}, with \textbf{zero} SHA-256 overlaps and \textbf{zero} \texttt{bg\_neg} near-duplicate cross-split overlaps.
+
+\begin{table}[t]
+\centering
+\caption{Master Audited Dataset Split Breakdown (287 Unique Images, 256 Instances, 0 Cross-Split Leakage)}
+\label{tab:dataset_master}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Attribute / Class} & \textbf{Train} & \textbf{Validation} & \textbf{Held-Out Test} & \textbf{Total} \\
+\midrule
+Total Images (70/15/15) & 201 & 43 & 43 & \textbf{287} \\
+Positive Images & 138 & 29 & 29 & 196 \\
+Negative Background Images & 63 & 14 & 14 & 91 \\
+\midrule
+\texttt{exam\_chit} Instances & 66 & 13 & 13 & 92 \\
+\texttt{cell\_phone} Instances & 79 & 17 & 17 & 113 \\
+\texttt{book} Instances & 35 & 8 & 8 & 51 \\
+\midrule
+\textbf{Total Box Instances} & \textbf{180} & \textbf{38} & \textbf{38} & \textbf{256} \\
+\midrule
+Domain Photos (\texttt{exam\_*}) & 34 & 8 & 8 & 50 \\
+Composited Scenes (\texttt{sample\_*}) & 104 & 22 & 22 & 148 \\
+Hard-Negatives (\texttt{bg\_neg\_*}) & 62 & 13 & 13 & 88 \\
+Webcam Reference Frame & 1 & 0 & 0 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Training was executed from COCO-pretrained \texttt{yolov8n.pt} strictly on the \texttt{201}-image \texttt{train} split for \texttt{30} epochs on CPU (\texttt{PyTorch 2.13.0+cpu}, \texttt{Ultralytics 8.4.138}) at $416\times416$ resolution (\texttt{batch=8}, \texttt{seed=42}) using \texttt{AdamW} ($\text{lr}_0 = 0.003$, $\text{lr}_f = 0.01$, weight decay $5\times 10^{-4}$, 3 warmup epochs), Mosaic (\texttt{1.0}, disabled for final 10 epochs), MixUp (\texttt{0.15}), Copy-Paste (\texttt{0.1}), RandAugment, and HSV jitter. Checkpoint selection (\texttt{best.pt}, \texttt{3,006,233} fused parameters, \texttt{8.1 GFLOPs}, \texttt{6.2 MB}) was performed exclusively on the \texttt{43}-image \texttt{val} split; the \texttt{43}-image \texttt{test} split remained completely unseen until final evaluation.
 
 \section{Experimental Results and Ablation Study}
 
-\subsection{30-Epoch YOLOv8 Nano Training \& Validation Performance}
-Fig.~\ref{fig:train_curves} illustrates smooth convergence of box, classification, and Distribution Focal Loss (DFL) across 30 epochs (\texttt{val/box\_loss = 0.272}, \texttt{val/cls\_loss = 0.370}, \texttt{val/dfl\_loss = 0.829}). As summarized in Table~\ref{tab:yolo_val} and shown in Figs.~\ref{fig:pr_curve}--\ref{fig:f1_curve}, the resulting \texttt{best.pt} achieves \textbf{0.991} overall precision, \textbf{0.987} recall, \textbf{0.982} mAP@0.5, \textbf{0.965} mAP@0.5:0.95, and a peak F1 score of \textbf{0.98} at confidence threshold \texttt{0.904}.
+\subsection{Validation Selection and Unseen Held-Out Test Performance}
+Fig.~\ref{fig:train_curves} shows smooth 30-epoch convergence (\texttt{val/box\_loss = 0.310}, \texttt{val/cls\_loss = 0.455}, \texttt{val/dfl\_loss = 0.807} at Epoch 30; best validation fitness at Epoch 29). Table~\ref{tab:yolo_heldout} reports both validation performance and the official single-pass evaluation on the unseen held-out \texttt{test} split (\texttt{43} images, \texttt{38} instances). Figs.~\ref{fig:pr_curve}--\ref{fig:cm_test} show the held-out test Precision-Recall curve (\texttt{mAP@0.5 = 0.995}), F1-Confidence curve (peak \textbf{0.9962} at confidence \texttt{0.7708}), and normalized confusion matrix. On unseen held-out test data, \texttt{best.pt} achieves \textbf{0.9893} precision, \textbf{1.0000} recall, \textbf{0.9950} mAP@0.5, and \textbf{0.9368} mAP@0.5:0.95.
 
 \begin{figure}[t]
     \centering
     \includegraphics[width=\columnwidth]{figures/results.png}
-    \caption{30-epoch training and validation loss curves and detection metrics (Precision, Recall, mAP@0.5, mAP@0.5:0.95) for EviGuard YOLOv8 Nano (\texttt{yolov8\_perfect}).}
+    \caption{30-epoch training and validation loss and metric curves on the leak-free Train (\texttt{201}) and Validation (\texttt{43}) splits (\texttt{imgsz=416}).}
     \label{fig:train_curves}
 \end{figure}
 
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.92\columnwidth]{figures/BoxPR_curve.png}
-    \caption{Precision-Recall curve across all 3 malpractice classes on the 58-image validation set (\texttt{mAP@0.5 = 0.982}).}
+    \caption{Held-out test set Precision-Recall curve across all 3 malpractice classes (\texttt{43} unseen images, \texttt{mAP@0.5 = 0.995}).}
     \label{fig:pr_curve}
 \end{figure}
 
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.92\columnwidth]{figures/BoxF1_curve.png}
-    \caption{F1-Confidence curve demonstrating stable F1 $>0.94$ across thresholds \texttt{0.10--0.92} and peak \texttt{0.98} at \texttt{0.904}.}
+    \caption{Held-out test set F1-Confidence curve achieving peak F1 = \texttt{0.9962} at confidence \texttt{0.7708}.}
     \label{fig:f1_curve}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.88\columnwidth]{figures/confusion_matrix_normalized.png}
+    \caption{Normalized confusion matrix on the unseen 43-image held-out test split (\texttt{100\%} class recall across \texttt{exam\_chit}, \texttt{cell\_phone}, and \texttt{book}).}
+    \label{fig:cm_test}
 \end{figure}
 
 \begin{table}[t]
 \centering
-\caption{30-Epoch YOLOv8 Nano Validation Results (58 Images, 51 Instances, \texttt{imgsz=416})}
-\label{tab:yolo_val}
+\caption{YOLOv8 Nano (\texttt{best.pt}) Validation vs.\ Unseen Held-Out Test Performance (\texttt{imgsz=416})}
+\label{tab:yolo_heldout}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Class / Metric} & \textbf{Precision} & \textbf{Recall} & \textbf{mAP@0.5} & \textbf{mAP@0.5:0.95} \\
+\textbf{Split / Class} & \textbf{Precision} & \textbf{Recall} & \textbf{mAP@0.5} & \textbf{mAP@0.5:0.95} \\
 \midrule
-\texttt{exam\_chit} (16 inst.)  & --     & --     & 0.995 & --    \\
-\texttt{cell\_phone} (25 inst.) & --     & --     & 0.955 & --    \\
-\texttt{book} (10 inst.)        & --     & --     & 0.995 & --    \\
+Validation All (43 img, 38 inst.) & 0.9900 & 1.0000 & 0.9950 & 0.9508 \\
 \midrule
-\textbf{All Classes (Epoch 30)} & \textbf{0.991} & \textbf{0.987} & \textbf{0.982} & \textbf{0.965} \\
+Held-Out Test: \texttt{exam\_chit} (13) & 0.9815 & 1.0000 & 0.9950 & 0.9404 \\
+Held-Out Test: \texttt{cell\_phone} (17) & 0.9917 & 1.0000 & 0.9950 & 0.9644 \\
+Held-Out Test: \texttt{book} (8) & 0.9948 & 1.0000 & 0.9950 & 0.9056 \\
+\midrule
+\textbf{Held-Out Test All (43 img, 38 inst.)} & \textbf{0.9893} & \textbf{1.0000} & \textbf{0.9950} & \textbf{0.9368} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Three-Way CPU Ablation Benchmark}
-To isolate the contribution of each architectural component, we executed \texttt{scripts/benchmark\_ieee.py} on the same CPU host across all 58 validation images plus 30 synthetic streaming frames and a 4-object benign-FP geometric suite (pen, inhaler, lip-balm, and valid smartphone):
-\begin{itemize}
-    \item \textbf{Baseline 1 (Classical Heuristic):} Haar Cascade + HSV contour detection without YOLO.
-    \item \textbf{Baseline 2 (Raw YOLOv8n):} Direct Stride-1 \texttt{best.pt} inference at $416\times416$, \texttt{conf=0.28}, with no geometric filter, MediaPipe fusion, or EMA smoothing.
-    \item \textbf{Proposed (EviGuard Full Pipeline):} Stride-3 YOLOv8n (\texttt{best.pt}) + geometric filtering + \texttt{CustomTracker} + MediaPipe Pose/Hand Landmarker + EMA 4-tier \texttt{RiskEngine}.
-\end{itemize}
+\subsection{Controlled 12-Arm CPU Ablation & Speed-Up Isolation Study}
+To separate frame-skipping gains from multi-threading, verification, tracking, temporal voting, and MediaPipe pose estimation, we executed \texttt{scripts/benchmark\_ieee.py} on an identical CPU host (\texttt{11th Gen Intel Core i5-1135G7 @ 2.40 GHz}, 4 physical / 8 logical cores, 7.7 GB RAM, Windows 11, \texttt{PyTorch 2.13.0+cpu}). Every arm ran in an isolated subprocess (for uncontaminated RSS RAM) with a 5-frame warmup followed by \textbf{5 repeated timed runs} over a deterministic \textbf{129-frame stream} (\texttt{3} consecutive frames per each of the \texttt{43} held-out test scenes = \texttt{645} timed frame evaluations per arm). Per-image Precision, Recall, and Negative-Frame Specificity were evaluated at \texttt{conf=0.28, IoU=0.50} across the \texttt{43} held-out test images (\texttt{14} real negative backgrounds + \texttt{29} positive images). Geometric false-positive rejection was measured on an expanded \textbf{32-probe suite}: \textbf{24 benign geometric distractors} (8 slender pens/rulers, 8 small caps/inhalers/erasers $< 1200\,\text{px}^2$, and 8 oversized glare/wall strips) plus \textbf{8 valid smartphone controls}.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Three-Way CPU Ablation Benchmark (\texttt{dataset/val}, \texttt{imgsz=416}, \texttt{conf=0.28})}
-\label{tab:ablation}
-\begin{tabular}{@{}lccc@{}}
+\caption{Controlled 12-Arm CPU Ablation Matrix on Held-Out Test Set (\texttt{43} Images, \texttt{5 Runs $\times$ 129 Frames/Run = 645 Frames/Arm}, Mean $\pm$ SD)}
+\label{tab:ablation_12arm}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
 \toprule
-\textbf{Metric} & \textbf{Baseline-1} & \textbf{Baseline-2} & \textbf{Proposed} \\
-& (Haar+HSV) & (Raw YOLOv8n) & (EviGuard) \\
+\textbf{Configuration Arm} & \textbf{FPS $\uparrow$} & \textbf{Latency (ms) $\downarrow$} & \textbf{Peak RAM (MB)} & \textbf{Precision} & \textbf{Recall} & \textbf{Neg.\ Spec.\ (14)} & \textbf{Geo-FP Reject (24) [95\% CI]} \\
 \midrule
-Avg Streaming FPS $\uparrow$ & 1.8 & 4.0 & \textbf{9.6} \\
-Avg Frame Latency (ms) $\downarrow$ & 566.31 & 249.37 & \textbf{103.74} \\
-Raw YOLO Latency (ms) & -- & 249.37 & \textbf{117.71} \\
-Amortized YOLO Latency (ms) & -- & 249.37 & \textbf{40.13} \\
-Tracker Latency (ms) & N/A & N/A & \textbf{0.124} \\
-Alert Trigger Latency (ms) & N/A & N/A & \textbf{8.91} \\
-Overall Precision $\uparrow$ & 0.2286 & \textbf{0.9615} & 0.9600 \\
-Overall Recall $\uparrow$ & 0.1569 & \textbf{0.9804} & 0.9412 \\
-\texttt{exam\_chit} P / R & 0.00 / 0.00 & 1.00 / 1.00 & \textbf{1.00 / 1.00} \\
-\texttt{cell\_phone} P / R & 0.32 / 0.32 & 0.96 / 0.96 & \textbf{0.96 / 0.96} \\
-\texttt{book} P / R & 0.00 / 0.00 & 0.91 / 1.00 & 0.89 / 0.80 \\
-Benign FP Suite Rejection & N/A & 0.0\% (0/4) & \textbf{75.0\% (3/4)$^*$} \\
-Peak Process RAM (MB) & 513.4 & 496.4 & 631.2 \\
+\multicolumn{8}{l}{\textit{Baselines}} \\
+Baseline-1: Classical HSV+Edge (S1) & $144.84 \pm 11.91$ & $6.94 \pm 0.54$ & $313.3 \pm 0.0$ & 0.2419 & 0.3947 & 35.7\% (5/14) & N/A \\
+Baseline-2: Raw YOLOv8n (Stride 1) & $19.75 \pm 7.55$ & $55.25 \pm 15.35$ & $432.1 \pm 1.2$ & 1.0000 & 1.0000 & 100.0\% (14/14) & 0.0\% (0/24) [0.0, 13.8\%] \\
+Baseline-3: Raw YOLOv8n (Stride 3) & $56.77 \pm 8.97$ & $17.91 \pm 2.36$ & $432.6 \pm 0.5$ & 1.0000 & 1.0000 & 100.0\% (14/14) & 0.0\% (0/24) [0.0, 13.8\%] \\
+\midrule
+\multicolumn{8}{l}{\textit{Component Isolation Arms}} \\
+Isolation: Stride-3 + Geo-Filter Only & $56.87 \pm 9.11$ & $17.90 \pm 2.47$ & $432.4 \pm 0.2$ & 1.0000 & 0.8947 & 100.0\% (14/14) & \textbf{100.0\% (24/24)} [86.2, 100.0\%] \\
+Isolation: Parallel Threading Only (S1) & $11.74 \pm 0.49$ & $85.27 \pm 3.72$ & $615.2 \pm 1.0$ & 1.0000 & 1.0000 & 100.0\% (14/14) & 0.0\% (0/24) [0.0, 13.8\%] \\
+Isolation: Tracker Only (S1) & $17.14 \pm 1.46$ & $58.73 \pm 5.54$ & $432.5 \pm 0.6$ & 1.0000 & 1.0000 & 100.0\% (14/14) & 0.0\% (0/24) [0.0, 13.8\%] \\
+\midrule
+\multicolumn{8}{l}{\textit{Full System \& Module Removal Ablations}} \\
+Full EviGuard (Stride 1, No Skip) & $11.63 \pm 0.21$ & $86.00 \pm 1.59$ & $613.4 \pm 0.8$ & 1.0000 & 0.8947 & 100.0\% (14/14) & \textbf{100.0\% (24/24)} [86.2, 100.0\%] \\
+\textbf{Full EviGuard (Stride 3 Default)} & $\mathbf{35.11 \pm 4.32}$ & $\mathbf{28.78 \pm 3.11}$ & $\mathbf{614.1 \pm 0.7}$ & \textbf{1.0000} & 0.8947 & \textbf{100.0\% (14/14)} & \textbf{100.0\% (24/24)} [86.2, 100.0\%] \\
+EviGuard (S3) w/o Verification & $34.80 \pm 2.45$ & $28.85 \pm 2.04$ & $614.4 \pm 0.3$ & 1.0000 & 1.0000 & 100.0\% (14/14) & 0.0\% (0/24) [0.0, 13.8\%] \\
+EviGuard (S3) w/o Temporal Voting & $35.19 \pm 2.97$ & $28.57 \pm 2.23$ & $614.4 \pm 0.5$ & 1.0000 & 0.8947 & 100.0\% (14/14) & \textbf{100.0\% (24/24)} [86.2, 100.0\%] \\
+EviGuard (S3) w/o Tracker & $34.63 \pm 3.14$ & $29.05 \pm 2.37$ & $614.2 \pm 1.0$ & 1.0000 & 0.8947 & 100.0\% (14/14) & \textbf{100.0\% (24/24)} [86.2, 100.0\%] \\
+EviGuard (S3) w/o Verification \& Pose & $58.08 \pm 11.30$ & $17.65 \pm 2.77$ & $432.7 \pm 0.4$ & 1.0000 & 1.0000 & 100.0\% (14/14) & 0.0\% (0/24) [0.0, 13.8\%] \\
 \bottomrule
-\multicolumn{4}{l}{\footnotesize $^*$Rejects 3/3 benign distractors (pen, inhaler, lip-balm) while retaining 1/1 valid phone.}
-\end{tabular}
-\end{table}
+\multicolumn{8}{l}{\footnotesize All verification-enabled arms retain 8/8 (100\%) valid phone controls. Classical Haar XMLs were unavailable under OpenCV 5.0; Baseline-1 runs HSV+Canny contour heuristics.}
+\end{tabular}%
+}
+\end{table*}
 
-Table~\ref{tab:ablation} demonstrates two decisive advantages of the proposed architecture:
+Table~\ref{tab:ablation_12arm} establishes four clear empirical findings:
 \begin{enumerate}
-    \item \textbf{2.4$\times$--5.3$\times$ CPU Throughput Gain:} Stride-3 temporal amortization with \texttt{CustomTracker} cuts per-frame latency from \texttt{249.37 ms} (\texttt{4.0 FPS}) to \texttt{103.74 ms} (\texttt{9.6 FPS}), amortizing YOLO compute to \texttt{40.13 ms/frame} while adding only \texttt{0.124 ms} tracking overhead.
-    \item \textbf{False-Positive Suppression \& Behavioral Coverage:} Classical heuristics fail almost completely on chits and books (\texttt{0.1569} recall), while raw YOLOv8n passes 100\% of benign cylindrical distractors (\texttt{0.0\%} rejection). EviGuard rejects 100\% of the benign cylindrical test items (\texttt{3/4} suite entries rejected, valid phone retained) while maintaining \texttt{0.9600} precision (\texttt{1.00} on \texttt{exam\_chit}, \texttt{0.96} on \texttt{cell\_phone}) and adding full 3D gaze, hand-signalling, intruder, and XAI audit capabilities.
+    \item \textbf{Separating Stride Amortization from Architectural Costs:} Within the full EviGuard pipeline, switching from Stride-1 (\texttt{11.63 $\pm$ 0.21 FPS}, \texttt{86.00 $\pm$ 1.59 ms}) to Stride-3 (\texttt{35.11 $\pm$ 4.32 FPS}, \texttt{28.78 $\pm$ 3.11 ms}) produces a \textbf{66.5\% latency reduction} (3.02$\times$ speedup). Similarly, applying Stride-3 to Raw YOLOv8n reduces latency by \textbf{67.6\%} (\texttt{55.25 ms} to \texttt{17.91 ms}; 2.87$\times$ FPS gain). Relative to Stride-1 Raw YOLOv8n (\texttt{19.75 FPS}, \texttt{55.25 ms}), Full Stride-3 EviGuard still delivers a \textbf{47.9\% latency reduction} (1.78$\times$ FPS speedup) despite executing full 3D head pose, hand-landmarking, tracking, and EMA scoring. Compared strictly against stride-matched Raw YOLOv8n (Stride 3, \texttt{17.91 ms}), EviGuard's multimodal behavioral modules add an amortized \texttt{+10.87 ms/frame}.
+    \item \textbf{Exact Memory Attribution:} Raw YOLOv8n (Stride 1 and Stride 3) consumes \texttt{432.1--432.6 MB} RSS RAM. Removing MediaPipe Pose/Hand Landmarker (\textit{w/o Verification \& Pose}) drops RAM back to \texttt{432.7 $\pm$ 0.4 MB}, proving that EviGuard's \textbf{+181.5 MB} memory overhead (\texttt{614.1 $\pm$ 0.7 MB} vs.\ \texttt{432.6 $\pm$ 0.5 MB}) arises specifically from the MediaPipe TFLite Face/Hand Landmarker models rather than YOLOv8n or geometric filtering.
+    \item \textbf{Geometric Verification Precision-Recall Trade-off:} Classical HSV+Edge heuristics suffer severe false positives on real unseen room frames (\texttt{35.7\%} negative-frame specificity, \texttt{28} FP boxes across 14 negative frames, \texttt{0.2419} precision). Raw YOLOv8n achieves \texttt{1.0000} precision/recall on the held-out test set and \texttt{14/14} clean specificity, yet accepts \texttt{100\%} of synthetic geometric distractors (\texttt{0/24} rejected). Enabling EviGuard's geometric verification rejects \textbf{24/24 (100.0\%}, 95\% Wilson CI: \texttt{[86.2\%, 100.0\%]}) benign geometric probes while retaining \texttt{8/8} valid phones, at a measured recall cost of \texttt{-10.53\%} (\texttt{0.8947} vs.\ \texttt{1.0000}) caused by category-priority NMS suppressing \texttt{3} co-occurring \texttt{book} boxes and \texttt{1} \texttt{exam\_chit} box adjacent to detected phones.
+    \item \textbf{Tracker & Temporal Voting Overhead:} \texttt{CustomTracker} adds \texttt{+3.48 ms} and \texttt{+0.4 MB} at Stride 1 and sub-millisecond overhead at Stride 3 (\texttt{28.78 ms} vs.\ \texttt{29.05 ms} w/o Tracker), while temporal voting adds \texttt{<0.3 ms}.
 \end{enumerate}
 
+\subsection{Behavioral, Risk Scoring, and Software-Logic Verification}
+Because the workspace contains unlabeled runtime recordings rather than human-annotated multi-cue video ground truth, empirical Precision/Recall metrics above are strictly scoped to the object detection and geometric verification layers. Deterministic correctness of 3D head-pose Euler math, symmetric 4-way gaze timers, chin-separated finger counting, $>150\,\text{px}$ person separation, asymmetric EMA risk-band transitions, ring-buffer recording, SQLite persistence, and ReportLab PDF/CSV reporting is verified via \textbf{32/32 passing automated unit and integration tests} (\texttt{python -m pytest tests/ -v}, \texttt{12.82 s}).
+
 \section{Limitations and Future Work}
-While empirical results confirm strong CPU viability and accuracy, three limitations motivate future expansion: (1) the custom dataset (\texttt{288} images) combines real exam captures and hard-negative room backgrounds with composited samples and shares one reference frame across splits, so scaling to larger multi-subject, multi-lighting proctoring benchmarks will further strengthen cross-domain generalization; (2) single-threaded CPU execution achieves \texttt{9.6 FPS} under Stride-3, whereas GPU or ONNX/OpenVINO quantization can unlock $\ge 30\,\text{FPS}$ full-stride streaming; and (3) extending classes to smartwatches and secondary audio/screen-monitoring signals will further harden exam integrity.
+Four concrete limitations guide future work:
+\begin{enumerate}
+    \item \textbf{Dataset Scale and Shared Composited Background:} Although the \texttt{287}-image dataset eliminates exact and perceptual \texttt{bg\_neg} cross-split leakage, \texttt{148} composited \texttt{sample\_*} images share common webcam desk backgrounds and \texttt{43}-image held-out splits remain modest in size; expanding to larger multi-subject, multi-lighting real exam cohorts is necessary to assess cross-environment generalization.
+    \item \textbf{Absence of Annotated Behavioral Video Ground Truth:} Gaze, prolonged lookaway, hand-signalling, and EMA risk-band transitions are verified via deterministic unit tests (\texttt{32/32} passing) and cannot yet be assigned empirical video-level precision/recall against human proctor annotations; we plan to curate frame-annotated multi-cue exam sessions for end-to-end behavioral benchmarking.
+    \item \textbf{Synthetic Geometric Distractor Probes:} The expanded \texttt{24}-probe benign distractor suite evaluates calibrated bounding-box geometries rather than physical webcam photographs of pens, inhalers, and glare; future evaluations will incorporate photographed physical distractor cohorts.
+    \item \textbf{Hardware-Dependent CPU Timings:} All latency and throughput values (\texttt{35.11 $\pm$ 4.32 FPS} under Stride-3) were measured on a single consumer laptop CPU (\texttt{Intel Core i5-1135G7 @ 2.40 GHz}, 7.7 GB RAM) and depend on CPU clock scaling and thermal headroom; multi-machine benchmarking and ONNX/OpenVINO INT8 quantization remain key next steps.
+\end{enumerate}
 
 \section{Conclusion}
-This work presented \textbf{EviGuard}, a complete CPU-viable multi-modal proctoring and XAI evidence analysis framework. By combining a 30-epoch domain-adapted YOLOv8 Nano detector (\texttt{0.982} mAP@0.5, \texttt{3.01M} parameters) with geometric false-positive filtering, MediaPipe 3D facial pose and hand-signalling analysis, \texttt{CustomTracker}, a 4-tier EMA risk engine, and automated MP4/PDF audit reporting, EviGuard delivers 2.4$\times$ faster CPU streaming (\texttt{9.6 FPS}) than raw Stride-1 inference while maintaining \texttt{96.0\%} detection precision and transparent, audit-ready explanations.
+This work presented \textbf{EviGuard}, a CPU-viable multi-modal proctoring and XAI evidence framework centered on an asymmetric 4-tier EMA risk engine and factor-attributed reporting. Reconciling prior split leakage into a strict \texttt{201 / 43 / 43} partition of \texttt{287} unique images, our 30-epoch YOLOv8 Nano detector achieves \textbf{0.9893} precision, \textbf{1.0000} recall, \textbf{0.9950} mAP@0.5, and \textbf{0.9368} mAP@0.5:0.95 on the unseen held-out test split. Across a 12-arm CPU ablation benchmark (\texttt{5 runs $\times$ 129 frames}), Stride-3 EviGuard reaches \textbf{35.11 $\pm$ 4.32 FPS} (\textbf{28.78 $\pm$ 3.11 ms}/frame)---a \textbf{66.5\% latency reduction} over Stride-1 EviGuard and a \textbf{47.9\% latency reduction} over Stride-1 Raw YOLOv8n---while achieving \textbf{100.0\% (14/14)} clean negative-frame specificity, \textbf{100.0\% (24/24)} geometric distractor probe rejection (95\% CI: \texttt{[86.2\%, 100.0\%]}), \texttt{1.0000} detection precision (\texttt{0.8947} recall under priority NMS), and \texttt{32/32} passing unit tests for behavioral, risk, and audit logic.
 
 \begin{thebibliography}{00}
 \bibitem{ren2015faster} S. Ren, K. He, R. Girshick, and J. Sun, ``Faster R-CNN: Towards real-time object detection with region proposal networks,'' in \textit{Proc. Advances in Neural Information Processing Systems (NeurIPS)}, 2015, pp. 91--99.

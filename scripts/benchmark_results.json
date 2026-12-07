@@ -1,103 +1,875 @@
 {
-  "baseline1": {
-    "name": "Baseline-1 (Haar+HSV)",
-    "avg_lat_ms": 566.31,
-    "avg_fps": 1.8,
-    "precision": 0.2286,
-    "recall": 0.1569,
-    "per_class": {
-      "0": {
-        "precision": 0.0,
-        "recall": 0.0,
-        "tp": 0,
-        "fp": 10,
-        "fn": 16
-      },
-      "1": {
-        "precision": 0.32,
-        "recall": 0.32,
-        "tp": 8,
-        "fp": 17,
-        "fn": 17
-      },
-      "2": {
-        "precision": 0.0,
-        "recall": 0.0,
-        "tp": 0,
-        "fp": 0,
-        "fn": 10
-      }
-    },
-    "peak_ram_mb": 513.4,
-    "fp_reject_rate": "N/A"
+  "metadata": {
+    "dataset_split": "dataset/test",
+    "unique_test_images": 43,
+    "frames_per_timed_run": 129,
+    "n_runs": 5,
+    "total_timed_frames_per_arm": 645,
+    "weights": "best.pt",
+    "imgsz": 416,
+    "conf_thresh": 0.28
   },
-  "baseline2": {
-    "name": "Baseline-2 (Raw YOLOv8)",
-    "avg_lat_ms": 249.37,
-    "avg_fps": 4.0,
-    "precision": 0.9615,
-    "recall": 0.9804,
-    "per_class": {
-      "0": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "tp": 16,
-        "fp": 0,
-        "fn": 0
+  "arms": {
+    "haar_hsv": {
+      "arm_id": "haar_hsv",
+      "name": "Baseline-1: Classical HSV+Edge Heuristic",
+      "stride": 1,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 144.84,
+      "fps_sd": 11.91,
+      "lat_ms_mean": 6.94,
+      "lat_ms_sd": 0.54,
+      "ram_mb_mean": 313.3,
+      "ram_mb_sd": 0.0,
+      "precision": 0.2419,
+      "recall": 0.3947,
+      "per_class": {
+        "0": {
+          "precision": 0.2083,
+          "recall": 0.7692,
+          "tp": 10,
+          "fp": 38,
+          "fn": 3
+        },
+        "1": {
+          "precision": 0.3571,
+          "recall": 0.2941,
+          "tp": 5,
+          "fp": 9,
+          "fn": 12
+        },
+        "2": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 8
+        }
       },
-      "1": {
-        "precision": 0.96,
-        "recall": 0.96,
-        "tp": 24,
-        "fp": 1,
-        "fn": 1
+      "neg_frame_eval": {
+        "neg_frames_clean": 5,
+        "neg_frames_total": 14,
+        "neg_specificity": 0.3571,
+        "neg_fp_boxes": 28
       },
-      "2": {
-        "precision": 0.9091,
-        "recall": 1.0,
-        "tp": 10,
-        "fp": 1,
-        "fn": 0
-      }
+      "benign_suite": {
+        "rejected": 0,
+        "total_benign": 24,
+        "reject_rate": null,
+        "wilson_95_ci": null,
+        "valid_retained": 0,
+        "total_valid": 8,
+        "valid_retention_rate": null,
+        "display": "N/A"
+      },
+      "run_fps_values": [
+        137.55,
+        132.91,
+        164.03,
+        143.5,
+        146.21
+      ],
+      "run_lat_values": [
+        7.27,
+        7.52,
+        6.09,
+        6.96,
+        6.84
+      ]
     },
-    "peak_ram_mb": 496.4,
-    "fp_reject_rate": "0.0%"
-  },
-  "proposed": {
-    "name": "Proposed EviGuard (Full Pipeline)",
-    "avg_lat_ms": 103.74,
-    "avg_fps": 9.6,
-    "raw_yolo_ms": 117.71,
-    "amort_yolo_ms": 40.13,
-    "tracker_ms": 0.124,
-    "alert_lat_ms": 8.91,
-    "precision": 0.96,
-    "recall": 0.9412,
-    "per_class": {
-      "0": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "tp": 16,
-        "fp": 0,
-        "fn": 0
+    "raw_yolo_s1": {
+      "arm_id": "raw_yolo_s1",
+      "name": "Baseline-2: Raw YOLOv8n (Stride 1)",
+      "stride": 1,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 19.75,
+      "fps_sd": 7.55,
+      "lat_ms_mean": 55.25,
+      "lat_ms_sd": 15.35,
+      "ram_mb_mean": 432.1,
+      "ram_mb_sd": 1.2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
       },
-      "1": {
-        "precision": 0.96,
-        "recall": 0.96,
-        "tp": 24,
-        "fp": 1,
-        "fn": 1
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
       },
-      "2": {
-        "precision": 0.8889,
-        "recall": 0.8,
-        "tp": 8,
-        "fp": 1,
-        "fn": 2
-      }
+      "benign_suite": {
+        "rejected": 0,
+        "total_benign": 24,
+        "reject_rate": 0.0,
+        "wilson_95_ci": [
+          0.0,
+          0.138
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "0.0% (0/24)"
+      },
+      "run_fps_values": [
+        32.78,
+        19.87,
+        14.71,
+        15.76,
+        15.62
+      ],
+      "run_lat_values": [
+        30.5,
+        50.33,
+        67.97,
+        63.43,
+        64.04
+      ]
     },
-    "peak_ram_mb": 631.2,
-    "fp_reject_rate": "75.0%",
-    "fp_detail": "3/4"
+    "raw_yolo_s3": {
+      "arm_id": "raw_yolo_s3",
+      "name": "Baseline-3: Raw YOLOv8n (Stride 3)",
+      "stride": 3,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 56.77,
+      "fps_sd": 8.97,
+      "lat_ms_mean": 17.91,
+      "lat_ms_sd": 2.36,
+      "ram_mb_mean": 432.6,
+      "ram_mb_sd": 0.5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 0,
+        "total_benign": 24,
+        "reject_rate": 0.0,
+        "wilson_95_ci": [
+          0.0,
+          0.138
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "0.0% (0/24)"
+      },
+      "run_fps_values": [
+        72.66,
+        53.44,
+        54.57,
+        51.56,
+        51.63
+      ],
+      "run_lat_values": [
+        13.76,
+        18.71,
+        18.32,
+        19.39,
+        19.37
+      ]
+    },
+    "stride_only": {
+      "arm_id": "stride_only",
+      "name": "Isolation: Stride-3 + Geo-Filter Only",
+      "stride": 3,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 56.87,
+      "fps_sd": 9.11,
+      "lat_ms_mean": 17.9,
+      "lat_ms_sd": 2.47,
+      "ram_mb_mean": 432.4,
+      "ram_mb_sd": 0.2,
+      "precision": 1.0,
+      "recall": 0.8947,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 0.9231,
+          "tp": 12,
+          "fp": 0,
+          "fn": 1
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "tp": 5,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 24,
+        "total_benign": 24,
+        "reject_rate": 1.0,
+        "wilson_95_ci": [
+          0.862,
+          1.0
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "100.0% (24/24)"
+      },
+      "run_fps_values": [
+        72.49,
+        50.52,
+        50.3,
+        55.0,
+        56.04
+      ],
+      "run_lat_values": [
+        13.79,
+        19.79,
+        19.88,
+        18.18,
+        17.84
+      ]
+    },
+    "parallel_only": {
+      "arm_id": "parallel_only",
+      "name": "Isolation: Parallel Threading Only (S1)",
+      "stride": 1,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 11.74,
+      "fps_sd": 0.49,
+      "lat_ms_mean": 85.27,
+      "lat_ms_sd": 3.72,
+      "ram_mb_mean": 615.2,
+      "ram_mb_sd": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 0,
+        "total_benign": 24,
+        "reject_rate": 0.0,
+        "wilson_95_ci": [
+          0.0,
+          0.138
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "0.0% (0/24)"
+      },
+      "run_fps_values": [
+        10.93,
+        11.77,
+        12.19,
+        12.07,
+        11.76
+      ],
+      "run_lat_values": [
+        91.51,
+        84.94,
+        82.03,
+        82.86,
+        85.04
+      ]
+    },
+    "tracker_only": {
+      "arm_id": "tracker_only",
+      "name": "Isolation: Tracker Only (S1)",
+      "stride": 1,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 17.14,
+      "fps_sd": 1.46,
+      "lat_ms_mean": 58.73,
+      "lat_ms_sd": 5.54,
+      "ram_mb_mean": 432.5,
+      "ram_mb_sd": 0.6,
+      "precision": 1.0,
+      "recall": 1.0,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 0,
+        "total_benign": 24,
+        "reject_rate": 0.0,
+        "wilson_95_ci": [
+          0.0,
+          0.138
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "0.0% (0/24)"
+      },
+      "run_fps_values": [
+        17.21,
+        17.51,
+        18.1,
+        18.23,
+        14.63
+      ],
+      "run_lat_values": [
+        58.1,
+        57.09,
+        55.24,
+        54.86,
+        68.34
+      ]
+    },
+    "full_s1": {
+      "arm_id": "full_s1",
+      "name": "Full EviGuard (Stride 1)",
+      "stride": 1,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 11.63,
+      "fps_sd": 0.21,
+      "lat_ms_mean": 86.0,
+      "lat_ms_sd": 1.59,
+      "ram_mb_mean": 613.4,
+      "ram_mb_sd": 0.8,
+      "precision": 1.0,
+      "recall": 0.8947,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 0.9231,
+          "tp": 12,
+          "fp": 0,
+          "fn": 1
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "tp": 5,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 24,
+        "total_benign": 24,
+        "reject_rate": 1.0,
+        "wilson_95_ci": [
+          0.862,
+          1.0
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "100.0% (24/24)"
+      },
+      "run_fps_values": [
+        11.31,
+        11.58,
+        11.89,
+        11.69,
+        11.68
+      ],
+      "run_lat_values": [
+        88.42,
+        86.36,
+        84.07,
+        85.53,
+        85.61
+      ]
+    },
+    "full_s3": {
+      "arm_id": "full_s3",
+      "name": "Full EviGuard (Stride 3 Default)",
+      "stride": 3,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 35.11,
+      "fps_sd": 4.32,
+      "lat_ms_mean": 28.78,
+      "lat_ms_sd": 3.11,
+      "ram_mb_mean": 614.1,
+      "ram_mb_sd": 0.7,
+      "precision": 1.0,
+      "recall": 0.8947,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 0.9231,
+          "tp": 12,
+          "fp": 0,
+          "fn": 1
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "tp": 5,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 24,
+        "total_benign": 24,
+        "reject_rate": 1.0,
+        "wilson_95_ci": [
+          0.862,
+          1.0
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "100.0% (24/24)"
+      },
+      "run_fps_values": [
+        42.67,
+        31.83,
+        33.01,
+        34.24,
+        33.82
+      ],
+      "run_lat_values": [
+        23.43,
+        31.42,
+        30.29,
+        29.2,
+        29.57
+      ]
+    },
+    "wo_verification": {
+      "arm_id": "wo_verification",
+      "name": "EviGuard (S3) w/o Verification",
+      "stride": 3,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 34.8,
+      "fps_sd": 2.45,
+      "lat_ms_mean": 28.85,
+      "lat_ms_sd": 2.04,
+      "ram_mb_mean": 614.4,
+      "ram_mb_sd": 0.3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 0,
+        "total_benign": 24,
+        "reject_rate": 0.0,
+        "wilson_95_ci": [
+          0.0,
+          0.138
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "0.0% (0/24)"
+      },
+      "run_fps_values": [
+        38.3,
+        31.41,
+        34.42,
+        35.04,
+        34.83
+      ],
+      "run_lat_values": [
+        26.11,
+        31.84,
+        29.05,
+        28.54,
+        28.71
+      ]
+    },
+    "wo_temporal_voting": {
+      "arm_id": "wo_temporal_voting",
+      "name": "EviGuard (S3) w/o Temporal Voting",
+      "stride": 3,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 35.19,
+      "fps_sd": 2.97,
+      "lat_ms_mean": 28.57,
+      "lat_ms_sd": 2.23,
+      "ram_mb_mean": 614.4,
+      "ram_mb_sd": 0.5,
+      "precision": 1.0,
+      "recall": 0.8947,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 0.9231,
+          "tp": 12,
+          "fp": 0,
+          "fn": 1
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "tp": 5,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 24,
+        "total_benign": 24,
+        "reject_rate": 1.0,
+        "wilson_95_ci": [
+          0.862,
+          1.0
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "100.0% (24/24)"
+      },
+      "run_fps_values": [
+        40.27,
+        32.54,
+        33.76,
+        34.68,
+        34.71
+      ],
+      "run_lat_values": [
+        24.83,
+        30.73,
+        29.62,
+        28.84,
+        28.8
+      ]
+    },
+    "wo_tracker": {
+      "arm_id": "wo_tracker",
+      "name": "EviGuard (S3) w/o Tracker",
+      "stride": 3,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 34.63,
+      "fps_sd": 3.14,
+      "lat_ms_mean": 29.05,
+      "lat_ms_sd": 2.37,
+      "ram_mb_mean": 614.2,
+      "ram_mb_sd": 1.0,
+      "precision": 1.0,
+      "recall": 0.8947,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 0.9231,
+          "tp": 12,
+          "fp": 0,
+          "fn": 1
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 0.625,
+          "tp": 5,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 24,
+        "total_benign": 24,
+        "reject_rate": 1.0,
+        "wilson_95_ci": [
+          0.862,
+          1.0
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "100.0% (24/24)"
+      },
+      "run_fps_values": [
+        40.16,
+        33.06,
+        33.42,
+        33.94,
+        32.55
+      ],
+      "run_lat_values": [
+        24.9,
+        30.25,
+        29.92,
+        29.47,
+        30.72
+      ]
+    },
+    "wo_verif_pose": {
+      "arm_id": "wo_verif_pose",
+      "name": "EviGuard (S3) w/o Verification & Pose",
+      "stride": 3,
+      "n_runs": 5,
+      "frames_per_run": 129,
+      "total_timed_frames": 645,
+      "fps_mean": 58.08,
+      "fps_sd": 11.3,
+      "lat_ms_mean": 17.65,
+      "lat_ms_sd": 2.77,
+      "ram_mb_mean": 432.7,
+      "ram_mb_sd": 0.4,
+      "precision": 1.0,
+      "recall": 1.0,
+      "per_class": {
+        "0": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 13,
+          "fp": 0,
+          "fn": 0
+        },
+        "1": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 17,
+          "fp": 0,
+          "fn": 0
+        },
+        "2": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "neg_frame_eval": {
+        "neg_frames_clean": 14,
+        "neg_frames_total": 14,
+        "neg_specificity": 1.0,
+        "neg_fp_boxes": 0
+      },
+      "benign_suite": {
+        "rejected": 0,
+        "total_benign": 24,
+        "reject_rate": 0.0,
+        "wilson_95_ci": [
+          0.0,
+          0.138
+        ],
+        "valid_retained": 8,
+        "total_valid": 8,
+        "valid_retention_rate": 1.0,
+        "display": "0.0% (0/24)"
+      },
+      "run_fps_values": [
+        78.1,
+        53.84,
+        53.48,
+        50.4,
+        54.57
+      ],
+      "run_lat_values": [
+        12.8,
+        18.57,
+        18.7,
+        19.84,
+        18.33
+      ]
+    }
   }
 }
