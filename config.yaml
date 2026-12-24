@@ -77,6 +77,23 @@ risk_engine:
     smart_watch: 85.0
     suspicious_downward_gaze: 65.0
     unauthorized_notes: 90.0
+temporal_analysis:
+  min_confirm_frames: 2
+  gap_tolerance_seconds: 1.0
+  min_duration_seconds: 0.0
+  window_seconds: 300.0
+  repeat_threshold: 3
+  repeat_step_bonus: 10.0
+  co_occurrence_bonus: 8.0
+  max_escalation_bonus: 25.0
+calibration:
+  min_verdicts: 5
+  max_delta_pct: 0.3
+  weight_floor: 15.0
+  weight_ceil: 100.0
+  dismissed_mode: exclude
+  target_fp_tolerance: 0.2
+  max_positive_boost_pct: 0.1
 system:
   app_name: EviGuard AI Proctoring System
   inference_stride: 3

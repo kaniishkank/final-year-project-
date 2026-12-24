@@ -61,6 +61,9 @@ class RiskEngine:
         self.w_gaze = float(weights_cfg.get("gaze_deviation", 35.0))           # 35 MONITOR (strictly below 40)
         self.w_head_pose = float(weights_cfg.get("head_pose_deviation", 35.0))
 
+        # Preserve initial baseline weights for bounded calibration / reset
+        self._baseline_weights: Dict[str, float] = self.get_weights()
+
         # Temporal Parameters
         self.decay_rate = float(self.config.get("decay_rate", 0.88))
         self.accumulation_rate = float(self.config.get("accumulation_rate", 0.55))
@@ -83,19 +86,64 @@ class RiskEngine:
         self.phone_consecutive_frames: int = 0
         self.notes_consecutive_frames: int = 0
 
+    def get_weights(self) -> Dict[str, float]:
+        """Returns current active risk weights per violation category."""
+        return {
+            "cell_phone": float(self.w_phone),
+            "unauthorized_notes": float(self.w_notes),
+            "smart_watch": float(self.w_watch),
+            "laptop": float(self.w_laptop),
+            "multiple_persons": float(self.w_multiple_persons),
+            "face_absent": float(self.w_face_absent),
+            "hand_signalling": float(self.w_hand_signalling),
+            "gaze_deviation": float(self.w_gaze),
+            "head_pose_deviation": float(self.w_head_pose),
+        }
+
+    def update_weights(self, weights_cfg: Dict[str, Any]):
+        """Hot-reloads risk weights cleanly without recreating the engine or losing student history."""
+        if not weights_cfg:
+            return
+        if "cell_phone" in weights_cfg:
+            self.w_phone = float(weights_cfg["cell_phone"])
+        if "unauthorized_notes" in weights_cfg:
+            self.w_notes = float(weights_cfg["unauthorized_notes"])
+        if "smart_watch" in weights_cfg:
+            self.w_watch = float(weights_cfg["smart_watch"])
+        if "laptop" in weights_cfg:
+            self.w_laptop = float(weights_cfg["laptop"])
+        if "multiple_persons" in weights_cfg:
+            self.w_multiple_persons = float(weights_cfg["multiple_persons"])
+        if "face_absent" in weights_cfg:
+            self.w_face_absent = float(weights_cfg["face_absent"])
+        if "hand_signalling" in weights_cfg:
+            self.w_hand_signalling = float(weights_cfg["hand_signalling"])
+        if "gaze_deviation" in weights_cfg:
+            self.w_gaze = float(weights_cfg["gaze_deviation"])
+        if "head_pose_deviation" in weights_cfg:
+            self.w_head_pose = float(weights_cfg["head_pose_deviation"])
+        weights_section = self.config.setdefault("weights", {})
+        for k, v in weights_cfg.items():
+            weights_section[k] = float(v)
+
+    def reset_weights(self):
+        """Restores the initial baseline weights loaded at initialization."""
+        self.update_weights(self._baseline_weights)
+
     def evaluate(
         self,
         detections: List[DetectionResult],
         pose_gaze: PoseGazeResult,
         person_count: int,
-        student_id: int = 1
+        student_id: int = 1,
+        repeat_context: Optional[Dict[str, Any]] = None,
     ) -> RiskAssessment:
         """Evaluates proctoring signals against the threat scoring rubric."""
         active_violations: List[str] = []
         factors: Dict[str, float] = {}
         is_critical_direct_trigger = False
 
-        # 0. Unified Malpractice Detection (score 95 -> CRITICAL)
+        # 0. Unified Malpractice Detection (honors configured/calibrated factor weights by category)
         unauth_material_dets = [
             d for d in detections
             if d.class_name in ("unauthorized_exam_material", "unauthorized exam material")
@@ -103,7 +151,19 @@ class RiskEngine:
         ]
         if unauth_material_dets:
             active_violations.append("VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED")
-            factors["unauthorized_exam_material"] = 95.0
+            for ud in unauth_material_dets:
+                sec_tag = str(getattr(ud, "secondary_tag", "") or "").lower()
+                if "phone" in sec_tag or getattr(ud, "class_id", -1) in (1, 4, 67):
+                    factors["cell_phone"] = max(factors.get("cell_phone", 0.0), self.w_phone)
+                elif sec_tag in ("book", "notes", "material") or "chit" in sec_tag or "paper" in sec_tag or getattr(ud, "class_id", -1) == 73:
+                    factors["unauthorized_notes"] = max(factors.get("unauthorized_notes", 0.0), self.w_notes)
+                elif sec_tag in ("headphone", "device", "watch") or getattr(ud, "class_id", -1) in (2, 63):
+                    factors["smart_watch"] = max(factors.get("smart_watch", 0.0), self.w_watch)
+                else:
+                    factors["unauthorized_exam_material"] = max(
+                        factors.get("unauthorized_exam_material", 0.0),
+                        max(self.w_phone, self.w_notes),
+                    )
             is_critical_direct_trigger = True
 
         # 1. Phone Detection (score 70-95 range -> CRITICAL, requiring 2-frame persistence)
@@ -127,7 +187,7 @@ class RiskEngine:
             self.phone_consecutive_frames += 1
             active_violations.append("VIOLATION: MOBILE_PHONE_DETECTED")
             active_violations.append("PHONE_DETECTED")
-            factors["cell_phone"] = max(self.w_phone, 95.0)
+            factors["cell_phone"] = max(factors.get("cell_phone", 0.0), self.w_phone)
             is_critical_direct_trigger = True
         else:
             self.phone_consecutive_frames = 0
@@ -213,6 +273,13 @@ class RiskEngine:
         # Compute raw instantaneous score
         raw_score = min(100.0, float(sum(factors.values())))
 
+        # Track 3: Bounded Repeat-Event & Co-Occurrence Escalation (optional repeat_context)
+        if repeat_context and active_violations:
+            esc_bonus = float(repeat_context.get("escalation_bonus", 0.0))
+            if esc_bonus > 0.0:
+                factors["repeat_event_escalation"] = round(esc_bonus, 2)
+                raw_score = min(100.0, raw_score + esc_bonus)
+
         # Retrieve student specific temporal history
         student_smoothed = self.student_histories.get(student_id, 0.0)
 
@@ -222,7 +289,7 @@ class RiskEngine:
         elif factors.get("hand_signalling") or factors.get("suspicious_downward_gaze"):
             student_smoothed = max(student_smoothed, factors.get("suspicious_downward_gaze", self.w_hand_signalling))
         elif factors.get("gaze_deviation"):
-            student_smoothed = self.w_gaze  # Strictly below 40
+            student_smoothed = min(100.0, float(self.w_gaze) + float(factors.get("repeat_event_escalation", 0.0)))
         elif not factors or factors.get("student_writing", -1) == 0.0:
             student_smoothed = 0.0
         else:

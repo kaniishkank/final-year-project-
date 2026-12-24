@@ -30,7 +30,9 @@ from backend.detection.base import DetectionResult
 from backend.detection.factory import DetectorFactory
 from backend.explainability.reason_generator import ReasonGenerator, IncidentExplanation
 from backend.pose.pose_gaze import PoseGazeEstimator, PoseGazeResult
+from backend.scoring.calibration import VerdictCalibrator
 from backend.scoring.risk_engine import RiskEngine, RiskAssessment
+from backend.scoring.temporal_analyzer import TemporalBehaviourAnalyzer, normalize_signal_to_event_type
 from backend.tracking.tracker import CustomTracker, PersonTracker, TrackedObject
 from robust_detector import EviGuardRobustEngine
 
@@ -157,7 +159,12 @@ class EviGuardPipeline:
         self.robust_engine = EviGuardRobustEngine(model_path=robust_model_path)
         self.pose_gaze = PoseGazeEstimator(self.config.get("pose_gaze", {}))
         self.risk_engine = RiskEngine(self.config.get("risk_engine", {}))
-        self.reason_gen = ReasonGenerator(self.config.get("explainability", {}))
+        explain_cfg = dict(self.config.get("explainability", {}))
+        explain_cfg.setdefault("weights", self.risk_engine.get_weights())
+        self.reason_gen = ReasonGenerator(explain_cfg)
+        self.temporal_analyzer = TemporalBehaviourAnalyzer(self.config.get("temporal_analysis", {}))
+        self.calibrator = VerdictCalibrator(self.config.get("calibration", {}))
+        self._session_candidate_cache: Dict[str, str] = {}
         
         db_url = self.config.get("database", {}).get("db_url", "sqlite:///data/eviguard.db")
         self.db = DatabaseManager.get_instance(db_url)
@@ -256,6 +263,127 @@ class EviGuardPipeline:
                 pass
         return {}
 
+    def apply_runtime_settings(self, updated_cfg: Dict[str, Any]):
+        """Hot-updates runtime thresholds and risk weights from config without restarting pipeline."""
+        if not updated_cfg:
+            return
+        self.config = updated_cfg
+
+        det_cfg = updated_cfg.get("detection", {})
+        if det_cfg:
+            if "phone_confidence_threshold" in det_cfg:
+                self.phone_conf_threshold = float(det_cfg["phone_confidence_threshold"])
+                if hasattr(self.detector, "phone_conf_threshold"):
+                    self.detector.phone_conf_threshold = self.phone_conf_threshold
+            if "book_confidence_threshold" in det_cfg:
+                self.book_conf_threshold = float(det_cfg["book_confidence_threshold"])
+                if hasattr(self.detector, "book_conf_threshold"):
+                    self.detector.book_conf_threshold = self.book_conf_threshold
+            if "confidence_threshold" in det_cfg and hasattr(self.detector, "default_conf_threshold"):
+                self.detector.default_conf_threshold = float(det_cfg["confidence_threshold"])
+
+        head_cfg = updated_cfg.get("pose_gaze", {}).get("head_pose", {})
+        if head_cfg:
+            if "max_yaw_angle" in head_cfg or "yaw_limit_right" in head_cfg:
+                self.pose_gaze.max_yaw_angle = abs(float(head_cfg.get("max_yaw_angle", head_cfg.get("yaw_limit_right", self.pose_gaze.max_yaw_angle))))
+            if "max_pitch_angle" in head_cfg or "pitch_limit_down" in head_cfg:
+                self.pose_gaze.max_pitch_angle = abs(float(head_cfg.get("max_pitch_angle", head_cfg.get("pitch_limit_down", self.pose_gaze.max_pitch_angle))))
+
+        weights_cfg = updated_cfg.get("risk_engine", {}).get("weights", {})
+        if weights_cfg:
+            self.risk_engine.update_weights(weights_cfg)
+            explain_cfg = dict(updated_cfg.get("explainability", {}))
+            explain_cfg["weights"] = self.risk_engine.get_weights()
+            if hasattr(self.reason_gen, "update_config"):
+                self.reason_gen.update_config(explain_cfg)
+
+        if "calibration" in updated_cfg:
+            self.calibrator = VerdictCalibrator(updated_cfg.get("calibration", {}))
+
+    def _resolve_candidate_id(self, session_id: str, candidate_id: Optional[str], candidate_name: str) -> str:
+        if candidate_id:
+            self._session_candidate_cache[session_id] = str(candidate_id)
+            return str(candidate_id)
+        if session_id in self._session_candidate_cache:
+            return self._session_candidate_cache[session_id]
+        try:
+            sess = self.db.get_session_by_id(session_id)
+            if sess and sess.get("candidate_id"):
+                self._session_candidate_cache[session_id] = str(sess["candidate_id"])
+                return self._session_candidate_cache[session_id]
+        except Exception:
+            pass
+        return str(candidate_name or "CAND-001")
+
+    def _extract_canonical_signals(
+        self,
+        tracked_detections: List[DetectionResult],
+        pose_gaze: Optional[PoseGazeResult],
+        person_count: int,
+    ) -> Dict[str, Dict[str, Any]]:
+        signals: Dict[str, Dict[str, Any]] = {}
+        weights = self.risk_engine.get_weights()
+
+        def _add_sig(ev_type: Optional[str], conf: float, contrib: float):
+            if not ev_type:
+                return
+            cur = signals.get(ev_type)
+            if cur is None:
+                signals[ev_type] = {"confidence": float(conf), "risk_contribution": float(contrib)}
+            else:
+                cur["confidence"] = max(cur["confidence"], float(conf))
+                cur["risk_contribution"] = max(cur["risk_contribution"], float(contrib))
+
+        for det in tracked_detections:
+            sec_tag = getattr(det, "secondary_tag", None)
+            ev_t = normalize_signal_to_event_type(det.class_name, secondary_tag=sec_tag)
+            if ev_t == "PHONE_DETECTED":
+                _add_sig(ev_t, det.confidence, weights.get("cell_phone", 95.0))
+            elif ev_t == "UNAUTHORIZED_NOTES":
+                _add_sig(ev_t, det.confidence, weights.get("unauthorized_notes", 90.0))
+            elif ev_t == "SMART_WATCH":
+                _add_sig(ev_t, det.confidence, weights.get("smart_watch", 85.0))
+
+        if person_count > 1 or (pose_gaze and getattr(pose_gaze, "face_count", 1) > 1):
+            _add_sig("MULTIPLE_PERSONS", 0.90, weights.get("multiple_persons", 90.0))
+
+        if pose_gaze and (pose_gaze.is_absent or (person_count == 0 and not pose_gaze.face_detected)):
+            _add_sig("FACE_ABSENT", 0.90, weights.get("face_absent", 85.0))
+
+        if "PHONE_DETECTED" not in signals and pose_gaze and (getattr(pose_gaze, "hand_signalling", False) or getattr(pose_gaze, "hand_gesture_label", "")):
+            _add_sig("HAND_SIGNALLING", 0.85, weights.get("hand_signalling", 65.0))
+
+        if pose_gaze and pose_gaze.face_detected:
+            gaze_dir = (pose_gaze.gaze_direction or "CENTER (FOCUSED)").upper()
+            is_normal_writing = ("LOOKING DOWN" in gaze_dir or pose_gaze.pitch > 20.0) and ("HAND_SIGNALLING" not in signals) and not getattr(pose_gaze, "is_prolonged_lookaway", False)
+            if not is_normal_writing and (pose_gaze.is_looking_away or "CENTER" not in gaze_dir):
+                _add_sig("GAZE_DEVIATION", 0.85, weights.get("gaze_deviation", 35.0))
+
+        return signals
+
+    def flush_candidate_events(self, student_id: Optional[str] = None, session_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Flushes open debounced episodes to SQLite (e.g., when a session finishes)."""
+        emitted = self.temporal_analyzer.flush(student_id=student_id, session_id=session_id)
+        for ep in emitted:
+            try:
+                self.db.log_behavioural_event(
+                    student_id=ep["student_id"],
+                    session_id=ep["session_id"],
+                    event_type=ep["event_type"],
+                    start_ts=ep["start_ts"],
+                    end_ts=ep["end_ts"],
+                    duration=ep["duration"],
+                    track_id=ep["track_id"],
+                    confidence=ep["confidence"],
+                    risk_contribution=ep["risk_contribution"],
+                    evidence_ref=ep.get("evidence_ref"),
+                    repeat_count=ep.get("repeat_count", 1),
+                    co_occurring_events=ep.get("co_occurring_events", []),
+                )
+            except Exception:
+                pass
+        return emitted
+
     @staticmethod
     def is_invalid_head_overlap(
         phone_box: List[float],
@@ -269,7 +397,8 @@ class EviGuardPipeline:
         self,
         frame: np.ndarray,
         session_id: str = "default_session",
-        candidate_name: str = "Candidate"
+        candidate_name: str = "Candidate",
+        candidate_id: Optional[str] = None,
     ) -> PipelineOutput:
         """Executes full analysis pipeline with parallel threads, custom tracker, and temporal voting buffers."""
         self.frame_index += 1
@@ -437,41 +566,48 @@ class EviGuardPipeline:
                     if hasattr(pose_gaze_result, "hand_gesture_label"):
                         pose_gaze_result.hand_gesture_label = ""
 
-        # 4. Independent Risk Assessment per Student
+        # 4. Track 3 Temporal Episode Debounce + Repeat/Co-occurrence Analysis + Risk Scoring
         primary_student_id = self.active_student_ids[0] if self.active_student_ids else 1
+        resolved_candidate_id = self._resolve_candidate_id(session_id, candidate_id, candidate_name)
+        frame_signals = self._extract_canonical_signals(tracked_detections, pose_gaze_result, person_count)
+        temporal_state = self.temporal_analyzer.update(
+            student_id=resolved_candidate_id,
+            session_id=session_id,
+            track_id=primary_student_id,
+            signals=frame_signals,
+            timestamp=now,
+        )
+
+        # Persist any completed debounced episodes to BehaviouralEvent table
+        for ep in temporal_state.get("closed_episodes", []):
+            try:
+                self.db.log_behavioural_event(
+                    student_id=ep["student_id"],
+                    session_id=ep["session_id"],
+                    event_type=ep["event_type"],
+                    start_ts=ep["start_ts"],
+                    end_ts=ep["end_ts"],
+                    duration=ep["duration"],
+                    track_id=ep["track_id"],
+                    confidence=ep["confidence"],
+                    risk_contribution=ep["risk_contribution"],
+                    evidence_ref=ep.get("evidence_ref"),
+                    repeat_count=ep.get("repeat_count", 1),
+                    co_occurring_events=ep.get("co_occurring_events", []),
+                )
+            except Exception:
+                pass
+
         risk_result = self.risk_engine.evaluate(
             detections=tracked_detections,
             pose_gaze=pose_gaze_result,
             person_count=person_count,
-            student_id=primary_student_id
+            student_id=primary_student_id,
+            repeat_context=temporal_state,
         )
 
-        # Unified Malpractice Priority & Zero-Threat Clearance Guarantee
-        has_unauthorized = any(
-            d.class_name.lower() in ("unauthorized_exam_material", "cell phone", "phone", "book", "notes", "unauthorized notes", "secondary device", "headphone")
-            or "unauthorized" in d.class_name.lower()
-            for d in tracked_detections
-        ) or len(verified_viols) > 0
-
-        if has_unauthorized:
-            risk_result.primary_violation = "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
-            risk_result.risk_level = "CRITICAL"
-            risk_result.smoothed_score = 95.0
-            risk_result.active_violations = ["VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"]
-            risk_result.violation_factors = {"unauthorized_exam_material": 95.0}
-            risk_result.is_incident_triggered = True
-        else:
-            has_other_violations = bool(
-                person_count > 1 or 
-                (pose_gaze_result and (pose_gaze_result.is_absent or getattr(pose_gaze_result, "is_prolonged_lookaway", False)))
-            )
-            if not has_other_violations:
-                risk_result.smoothed_score = 0.0
-                risk_result.risk_level = "NORMAL"
-                risk_result.primary_violation = "NORMAL"
-                risk_result.active_violations = []
-                risk_result.violation_factors = {}
-
+        # Ensure incident logging only fires for SUSPICIOUS/CRITICAL events (>= 60 or direct trigger),
+        # so transient MONITOR gaze cues remain visible in RiskAssessment for Track 3 timelines without snapshot spam.
         # 5. Database Telemetry Logging (throttled every 3 frames)
         if self.frame_index % 3 == 0:
             try:
@@ -504,8 +640,7 @@ class EviGuardPipeline:
 
         has_active_violation = bool(
             risk_result.is_incident_triggered or
-            current_threat >= 70.0 or
-            len(risk_result.active_violations) > 0
+            current_threat >= 60.0
         )
 
         if has_active_violation and risk_result.primary_violation and risk_result.primary_violation != "NORMAL":
@@ -571,6 +706,12 @@ class EviGuardPipeline:
                         details=details
                     )
                     logged_incident_dict = inc_obj.to_dict()
+                    if snapshot_path or clip_path:
+                        self.temporal_analyzer.attach_evidence_to_open_episodes(
+                            resolved_candidate_id,
+                            list(frame_signals.keys()),
+                            snapshot_path or clip_path,
+                        )
                 except Exception:
                     logged_incident_dict = {
                         "violation_type": primary_v.upper(),

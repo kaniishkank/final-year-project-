@@ -1,0 +1,54 @@
+{
+  "val": {
+    "precision": 0.99,
+    "recall": 1.0,
+    "map50": 0.995,
+    "map50_95": 0.9508,
+    "per_class": {
+      "exam_chit": {
+        "precision": 0.9844,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9544
+      },
+      "cell_phone": {
+        "precision": 0.9913,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9464
+      },
+      "book": {
+        "precision": 0.9942,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9517
+      }
+    }
+  },
+  "test": {
+    "precision": 0.9893,
+    "recall": 1.0,
+    "map50": 0.995,
+    "map50_95": 0.9368,
+    "per_class": {
+      "exam_chit": {
+        "precision": 0.9815,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9404
+      },
+      "cell_phone": {
+        "precision": 0.9917,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9644
+      },
+      "book": {
+        "precision": 0.9948,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9056
+      }
+    }
+  }
+}

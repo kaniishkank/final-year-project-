@@ -61,6 +61,7 @@ from backend.detection.base import DetectionResult
 from backend.explainability.reason_generator import ReasonGenerator
 from backend.pipeline import EviGuardPipeline, PipelineOutput
 from backend.reporting.report_generator import generate_candidate_pdf_report, generate_candidate_csv_report
+from backend.scoring.calibration import DEFAULT_BASELINE_WEIGHTS, VerdictCalibrator
 
 
 # ==============================================================================
@@ -1460,6 +1461,89 @@ with tab_telemetry:
             else:
                 st.info("No violations or anomalies recorded for this candidate.")
 
+    st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown("""
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div>
+                <h3 class="section-header" style="margin: 0;">🕒 Candidate-Wise Behavioural Event Timeline & Repeat Analysis</h3>
+                <p style="margin: 2px 0 0 0; font-size: 12px; color: #475569;">Debounced chronological episodes aggregated across sessions by student_id with repeat counts, co-occurring cues, and evidence links.</p>
+            </div>
+            <span class="eyebrow-label">PHASE II TRACK 3</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+        cand_options = db_manager.get_candidate_ids() or [candidate_id]
+        default_cand_idx = cand_options.index(candidate_id) if candidate_id in cand_options else 0
+        tc1, tc2 = st.columns([2, 2])
+        selected_student_id = tc1.selectbox("Select Candidate (student_id)", cand_options, index=default_cand_idx, key="t3_cand_select")
+        timeline_scope = tc2.radio("Timeline Scope", ["All Sessions for Candidate", "Active Session Only"], horizontal=True, key="t3_scope_radio")
+        scope_session = None if timeline_scope == "All Sessions for Candidate" else session_id
+
+        cand_events = db_manager.get_candidate_events(selected_student_id, session_id=scope_session, limit=500)
+        if not cand_events:
+            st.info("No discrete behavioural episodes logged yet for this candidate. Transient cues and detections will appear once episodes close or the live stream stops.")
+        else:
+            ev_df = pd.DataFrame(cand_events)
+            unique_sessions = ev_df["session_id"].nunique()
+            repeated_episodes = int((ev_df["repeat_count"] >= 3).sum())
+            co_occ_episodes = int(ev_df["co_occurring_events"].apply(lambda x: len(x) >= 2 if isinstance(x, list) else False).sum())
+
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Discrete Episodes", len(ev_df))
+            m2.metric("Sessions Spanned", unique_sessions)
+            m3.metric("Repeated Events (≥3)", repeated_episodes)
+            m4.metric("Co-Occurring Episodes", co_occ_episodes)
+
+            # Chronological scatter/timeline visual across sessions
+            ev_df["co_occurring_str"] = ev_df["co_occurring_events"].apply(lambda x: ", ".join(x) if isinstance(x, list) and x else "-")
+            fig_ev = px.scatter(
+                ev_df,
+                x="start_time",
+                y="event_type",
+                size=ev_df["duration"].clip(lower=0.5),
+                color="session_id",
+                hover_data=["track_id", "duration", "confidence", "risk_contribution", "repeat_count", "co_occurring_str"],
+                title=None,
+            )
+            fig_ev.update_layout(
+                height=220,
+                margin=dict(l=10, r=10, t=10, b=20),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(color="#334155", family="Plus Jakarta Sans"),
+            )
+            st.plotly_chart(fig_ev, key="t3_candidate_timeline_scatter", width="stretch")
+
+            rc1, rc2 = st.columns([3, 2], gap="medium")
+            with rc1:
+                display_cols = [
+                    "event_type", "session_id", "track_id", "start_time", "end_time",
+                    "duration", "confidence", "risk_contribution", "repeat_count", "co_occurring_str", "evidence_ref"
+                ]
+                st.dataframe(ev_df[display_cols], width="stretch", hide_index=True)
+            with rc2:
+                freq_df = ev_df["event_type"].value_counts().reset_index()
+                freq_df.columns = ["Event Type", "Episode Count"]
+                fig_freq = px.bar(freq_df, x="Episode Count", y="Event Type", orientation="h", color="Episode Count", color_continuous_scale="Blues")
+                fig_freq.update_layout(
+                    height=220,
+                    margin=dict(l=10, r=10, t=10, b=10),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    showlegend=False,
+                )
+                st.plotly_chart(fig_freq, key="t3_repeat_freq_chart", width="stretch")
+
+            ev_with_ref = [e for e in cand_events if e.get("evidence_ref") and os.path.exists(str(e["evidence_ref"]))]
+            if ev_with_ref:
+                with st.expander(f"📎 Linked Event Evidence Snapshots ({len(ev_with_ref)})", expanded=False):
+                    for e in ev_with_ref[:6]:
+                        ref_path = str(e["evidence_ref"])
+                        st.markdown(f"**{e['event_type']}** (`{e['session_id']}` | Track `#{e['track_id']}` | `{e['start_time']}` → `{e['duration']:.1f}s`) — `{ref_path}`")
+                        if ref_path.lower().endswith((".jpg", ".jpeg", ".png")):
+                            st.image(ref_path, width=320)
+
 
 # ------------------------------------------------------------------------------
 # MODULE 4: AUDIT DOSSIER & SYSTEM RESET
@@ -1658,28 +1742,159 @@ with tab_audit:
         with st.container(border=True):
             st.markdown("""
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <h3 class="section-header" style="margin: 0;">🎛️ Verdict Risk Calibration</h3>
+                <span class="eyebrow-label">PHASE II TRACK 4</span>
+            </div>
+            <p class="body-text" style="font-size: 0.85rem; color: #475569; margin-bottom: 10px;">
+                Bounded (+/-30%, 15..100) calibration from proctor verdicts (requires ≥5 evaluable verdicts; DISMISSED excluded by default).
+            </p>
+            """, unsafe_allow_html=True)
+
+            def _load_cal_cfg(path: str = "config.yaml") -> Dict[str, Any]:
+                if os.path.exists(path):
+                    try:
+                        with open(path, "r", encoding="utf-8") as f:
+                            return yaml.safe_load(f) or {}
+                    except Exception:
+                        pass
+                return {}
+
+            cal_cfg_all = _load_cal_cfg("config.yaml")
+            cal_obj = VerdictCalibrator(cal_cfg_all.get("calibration", {}))
+            verdict_summary = cal_obj.aggregate_verdicts(db_manager)
+
+            if verdict_summary:
+                v_rows = [
+                    {
+                        "Category": k,
+                        "Confirmed": v["confirmed"],
+                        "False Pos": v["false_positive"],
+                        "Dismissed": v["dismissed"],
+                        "Pending": v["pending"],
+                        "Evaluable": v["evaluable_count"],
+                        "FP Rate": f"{v['fp_rate'] * 100:.1f}%",
+                    }
+                    for k, v in sorted(verdict_summary.items())
+                ]
+                st.dataframe(pd.DataFrame(v_rows), width="stretch", hide_index=True)
+            else:
+                st.info("No verdict history in database yet to calibrate.")
+
+            live_weights = pipeline.risk_engine.get_weights()
+            baseline_weights = cal_cfg_all.get("calibration", {}).get("baseline_weights", DEFAULT_BASELINE_WEIGHTS)
+
+            cb1, cb2, cb3 = st.columns(3)
+            if cb1.button("🔍 Preview", key="t4_cal_preview_btn", width="stretch"):
+                st.session_state["t4_cal_preview"] = cal_obj.propose_calibration(
+                    db_manager,
+                    current_weights=live_weights,
+                    baseline_weights=baseline_weights,
+                )
+
+            preview_data = st.session_state.get("t4_cal_preview")
+            if preview_data:
+                diff_rows = [
+                    {
+                        "Weight Key": row["weight_key"],
+                        "Current": row["current_weight"],
+                        "Proposed": row["proposed_weight"],
+                        "Delta": row["delta"],
+                        "Decision": row["decision"],
+                    }
+                    for row in preview_data["per_key_report"].values()
+                    if row["evaluable_verdicts"] > 0 or abs(row["delta"]) >= 0.01
+                ]
+                if diff_rows:
+                    st.dataframe(pd.DataFrame(diff_rows), width="stretch", hide_index=True)
+                else:
+                    st.caption("All categories currently have < 5 evaluable verdicts; weights stay unchanged.")
+
+            if cb2.button("✅ Apply", key="t4_cal_apply_btn", width="stretch"):
+                proposal = st.session_state.get("t4_cal_preview") or cal_obj.propose_calibration(
+                    db_manager,
+                    current_weights=live_weights,
+                    baseline_weights=baseline_weights,
+                )
+                cal_obj.apply_calibration(
+                    db_manager=db_manager,
+                    proposed_weights=proposal["proposed_weights"],
+                    verdict_stats=proposal["verdict_stats"],
+                    old_weights=proposal["old_weights"],
+                    config_path="config.yaml",
+                    pipeline=pipeline,
+                )
+                st.session_state.pop("t4_cal_preview", None)
+                st.success("Calibrated weights applied and hot-reloaded!")
+                st.rerun()
+
+            if cb3.button("↩️ Reset", key="t4_cal_reset_btn", width="stretch"):
+                cal_obj.reset_calibration(
+                    db_manager=db_manager,
+                    baseline_weights=baseline_weights,
+                    config_path="config.yaml",
+                    pipeline=pipeline,
+                )
+                st.session_state.pop("t4_cal_preview", None)
+                st.info("Weights reset to baseline and hot-reloaded.")
+                st.rerun()
+
+            cal_hist = db_manager.get_calibration_history(limit=5)
+            if cal_hist:
+                with st.expander(f"🕒 Recent Calibration Snapshots ({len(cal_hist)})", expanded=False):
+                    for snap in cal_hist:
+                        st.markdown(f"- **{snap['created_at']}** `{snap['action']}` ({snap['status']}): {snap.get('notes') or ''}")
+
+        with st.container(border=True):
+            st.markdown("""
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                 <h3 class="section-header" style="margin: 0;">⚙️ Detection Settings</h3>
                 <span class="eyebrow-label">CALIBRATION</span>
             </div>
             """, unsafe_allow_html=True)
 
+            def _load_existing_cfg(path: str = "config.yaml") -> Dict[str, Any]:
+                if os.path.exists(path):
+                    try:
+                        with open(path, "r", encoding="utf-8") as f:
+                            return yaml.safe_load(f) or {}
+                    except Exception:
+                        pass
+                return {}
+
+            cur_cfg = _load_existing_cfg("config.yaml")
+            det_sec = cur_cfg.get("detection", {})
+            pose_sec = cur_cfg.get("pose_gaze", {}).get("head_pose", {})
+            weight_sec = pipeline.risk_engine.get_weights()
+
             with st.form("saas_settings_form"):
-                c_yolo = st.slider("Object Detection Sensitivity", 0.10, 0.90, 0.22, 0.02)
-                c_yaw = st.slider("Head Movement Tolerance (°)", 5.0, 45.0, 16.0, 1.0)
-                c_pitch = st.slider("Gaze Pitch Tolerance (°)", 5.0, 45.0, 14.0, 1.0)
-                c_phone_w = st.slider("Phone Penalty Weight", 10.0, 100.0, 95.0, 5.0)
+                c_yolo = st.slider("Object Detection Sensitivity", 0.10, 0.90, float(det_sec.get("confidence_threshold", 0.28)), 0.02)
+                c_yaw = st.slider("Head Movement Tolerance (°)", 5.0, 45.0, float(pose_sec.get("yaw_limit_right", pose_sec.get("max_yaw_angle", 25.0))), 1.0)
+                c_pitch = st.slider("Gaze Pitch Tolerance (°)", 5.0, 45.0, float(pose_sec.get("pitch_limit_down", pose_sec.get("max_pitch_angle", 24.0))), 1.0)
+                c_phone_w = st.slider("Phone Penalty Weight", 15.0, 100.0, float(weight_sec.get("cell_phone", 95.0)), 5.0)
 
                 if st.form_submit_button("💾 Save Settings", type="primary", width="stretch"):
-                    updated_cfg = {
-                        "system": {"app_name": "EviGuard AI", "version": "2.5.0", "inference_stride": 3},
-                        "detection": {"confidence_threshold": c_yolo, "phone_confidence_threshold": c_yolo, "person_confidence_threshold": 0.35, "book_confidence_threshold": 0.22, "enable_paper_heuristic": False, "imgsz": 416},
-                        "tracking": {"person_conf_threshold": 0.35, "person_nms_iou": 0.45},
-                        "pose_gaze": {"head_pose": {"yaw_limit_left": -c_yaw, "yaw_limit_right": c_yaw, "pitch_limit_down": c_pitch}, "face_absence": {"absence_frames_threshold": 15}},
-                        "risk_engine": {"weights": {"cell_phone": c_phone_w, "multiple_persons": 90.0, "face_absent": 85.0, "head_pose_deviation": 35.0, "gaze_deviation": 35.0}}
-                    }
-                    with open("config.yaml", "w") as f:
-                        yaml.dump(updated_cfg, f)
-                    st.success("Settings saved successfully!")
+                    merged_cfg = _load_existing_cfg("config.yaml")
+                    det_out = merged_cfg.setdefault("detection", {})
+                    det_out["confidence_threshold"] = float(c_yolo)
+                    det_out["phone_confidence_threshold"] = float(c_yolo)
+
+                    pose_out = merged_cfg.setdefault("pose_gaze", {}).setdefault("head_pose", {})
+                    pose_out["yaw_limit_left"] = float(-c_yaw)
+                    pose_out["yaw_limit_right"] = float(c_yaw)
+                    pose_out["max_yaw_angle"] = float(c_yaw)
+                    pose_out["pitch_limit_down"] = float(c_pitch)
+                    pose_out["max_pitch_angle"] = float(c_pitch)
+
+                    # Sync manual weights cleanly on top of current live/calibrated weights without wiping other keys
+                    risk_weights_out = merged_cfg.setdefault("risk_engine", {}).setdefault("weights", {})
+                    for wk, wv in pipeline.risk_engine.get_weights().items():
+                        risk_weights_out.setdefault(wk, float(wv))
+                    risk_weights_out["cell_phone"] = float(c_phone_w)
+
+                    with open("config.yaml", "w", encoding="utf-8") as f:
+                        yaml.safe_dump(merged_cfg, f, sort_keys=False)
+                    pipeline.apply_runtime_settings(merged_cfg)
+                    st.success("Settings merged and synced with live pipeline!")
 
 
 # ==============================================================================
@@ -1755,7 +1970,8 @@ with tab_vision:
                     output: PipelineOutput = pipeline.process_frame(
                         frame=frame,
                         session_id=session_id,
-                        candidate_name=candidate_name
+                        candidate_name=candidate_name,
+                        candidate_id=candidate_id,
                     )
                 except Exception as frame_err:
                     time.sleep(0.001)
@@ -1774,7 +1990,7 @@ with tab_vision:
                 yaw_val = float(output.pose_gaze.yaw)
                 pitch_val = float(output.pose_gaze.pitch)
                 gaze_status = str(output.pose_gaze.gaze_direction) if output.pose_gaze.face_detected else "Candidate Absent"
-                is_flagged = bool(output.risk.is_incident_triggered or len(active_violations) > 0 or risk_score >= 70.0)
+                is_flagged = bool(output.risk.is_incident_triggered or risk_score >= 60.0)
 
                 # Rate-throttle UI updates to avoid Streamlit websocket queue congestion
                 current_risk_bin = int(risk_score // 5)
@@ -1836,6 +2052,10 @@ with tab_vision:
         except Exception as e:
             st.error(f"Live stream error: {e}")
         finally:
+            try:
+                pipeline.flush_candidate_events(student_id=candidate_id, session_id=session_id)
+            except Exception:
+                pass
             camera.stop()
 
     else:

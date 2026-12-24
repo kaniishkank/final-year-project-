@@ -47,6 +47,7 @@ class ExamSession(Base):
     # Relationships
     incidents = relationship("Incident", back_populates="session", cascade="all, delete-orphan")
     risk_metrics = relationship("RiskMetricLog", back_populates="session", cascade="all, delete-orphan")
+    behavioural_events = relationship("BehaviouralEvent", back_populates="session", cascade="all, delete-orphan")
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -138,6 +139,85 @@ class RiskMetricLog(Base):
             "yaw": round(self.yaw, 1),
             "pitch": round(self.pitch, 1),
             "active_violations": self.active_violations.split(",") if self.active_violations else [],
+        }
+
+
+class BehaviouralEvent(Base):
+    """Canonical discrete behavioural/violation episode keyed by candidate (student_id)."""
+    __tablename__ = "behavioural_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    student_id = Column(String(64), nullable=False, index=True)
+    session_id = Column(String(64), ForeignKey("exam_sessions.session_id"), nullable=False, index=True)
+    track_id = Column(Integer, default=1)
+    event_type = Column(String(64), nullable=False, index=True)
+    start_time = Column(DateTime, nullable=False)
+    end_time = Column(DateTime, nullable=False)
+    start_ts = Column(Float, nullable=False, index=True)
+    end_ts = Column(Float, nullable=False)
+    duration = Column(Float, default=0.0)
+    confidence = Column(Float, default=1.0)
+    risk_contribution = Column(Float, default=0.0)
+    evidence_ref = Column(String(256), nullable=True)
+    repeat_count = Column(Integer, default=1)
+    co_occurring_events = Column(Text, default="[]")
+
+    session = relationship("ExamSession", back_populates="behavioural_events")
+
+    def to_dict(self) -> Dict[str, Any]:
+        try:
+            co_occ = json.loads(self.co_occurring_events) if self.co_occurring_events else []
+        except Exception:
+            co_occ = []
+        return {
+            "id": self.id,
+            "student_id": self.student_id,
+            "candidate_id": self.student_id,
+            "session_id": self.session_id,
+            "track_id": self.track_id,
+            "event_type": self.event_type,
+            "start_time": self.start_time.strftime("%Y-%m-%d %H:%M:%S") if self.start_time else None,
+            "end_time": self.end_time.strftime("%Y-%m-%d %H:%M:%S") if self.end_time else None,
+            "start_ts": round(float(self.start_ts), 3),
+            "end_ts": round(float(self.end_ts), 3),
+            "duration": round(float(self.duration), 2),
+            "confidence": round(float(self.confidence), 3),
+            "risk_contribution": round(float(self.risk_contribution), 2),
+            "evidence_ref": self.evidence_ref,
+            "repeat_count": int(self.repeat_count or 1),
+            "co_occurring_events": co_occ,
+        }
+
+
+class CalibrationSnapshot(Base):
+    """Audit record of verdict-based risk weight proposals, applications, and resets."""
+    __tablename__ = "calibration_snapshots"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    action = Column(String(32), nullable=False)  # PROPOSE, APPLY, RESET
+    status = Column(String(32), default="APPLIED")  # PROPOSED, APPLIED, RESET
+    verdict_stats_json = Column(Text, default="{}")
+    old_weights_json = Column(Text, default="{}")
+    new_weights_json = Column(Text, default="{}")
+    notes = Column(Text, nullable=True)
+
+    def to_dict(self) -> Dict[str, Any]:
+        def _loads(raw: Optional[str]) -> Dict[str, Any]:
+            try:
+                return json.loads(raw) if raw else {}
+            except Exception:
+                return {}
+
+        return {
+            "id": self.id,
+            "created_at": self.created_at.strftime("%Y-%m-%d %H:%M:%S") if self.created_at else None,
+            "action": self.action,
+            "status": self.status,
+            "verdict_stats": _loads(self.verdict_stats_json),
+            "old_weights": _loads(self.old_weights_json),
+            "new_weights": _loads(self.new_weights_json),
+            "notes": self.notes,
         }
 
 
@@ -418,10 +498,181 @@ class DatabaseManager:
         finally:
             db.close()
 
-    def purge_all_data(self) -> bool:
-        """Completely purges all historical sessions, incidents, risk metrics, and clips."""
+    def get_all_incidents(self, limit: int = 2000) -> List[Dict[str, Any]]:
         db = self.SessionFactory()
         try:
+            incidents = db.query(Incident).order_by(desc(Incident.timestamp)).limit(limit).all()
+            return [i.to_dict() for i in incidents]
+        finally:
+            db.close()
+
+    def log_behavioural_event(
+        self,
+        student_id: str,
+        session_id: str,
+        event_type: str,
+        start_ts: float,
+        end_ts: float,
+        duration: Optional[float] = None,
+        track_id: int = 1,
+        confidence: float = 1.0,
+        risk_contribution: float = 0.0,
+        evidence_ref: Optional[str] = None,
+        repeat_count: int = 1,
+        co_occurring_events: Optional[List[str]] = None,
+    ) -> BehaviouralEvent:
+        db = self.SessionFactory()
+        try:
+            s_ts = float(start_ts)
+            e_ts = max(s_ts, float(end_ts))
+            dur = float(duration) if duration is not None else max(0.0, e_ts - s_ts)
+            evt = BehaviouralEvent(
+                student_id=str(student_id),
+                session_id=str(session_id),
+                track_id=int(track_id),
+                event_type=str(event_type),
+                start_time=datetime.fromtimestamp(s_ts),
+                end_time=datetime.fromtimestamp(e_ts),
+                start_ts=s_ts,
+                end_ts=e_ts,
+                duration=dur,
+                confidence=float(confidence),
+                risk_contribution=float(risk_contribution),
+                evidence_ref=evidence_ref,
+                repeat_count=int(repeat_count),
+                co_occurring_events=json.dumps(list(co_occurring_events or [])),
+            )
+            db.add(evt)
+            db.commit()
+            db.refresh(evt)
+            return evt
+        finally:
+            db.close()
+
+    def get_candidate_events(
+        self,
+        student_id: str,
+        session_id: Optional[str] = None,
+        limit: int = 500,
+    ) -> List[Dict[str, Any]]:
+        """Retrieves chronological BehaviouralEvent records for a candidate across sessions or within one session."""
+        db = self.SessionFactory()
+        try:
+            query = db.query(BehaviouralEvent).filter(BehaviouralEvent.student_id == str(student_id))
+            if session_id:
+                query = query.filter(BehaviouralEvent.session_id == str(session_id))
+            events = query.order_by(BehaviouralEvent.start_ts, BehaviouralEvent.id).limit(limit).all()
+            return [e.to_dict() for e in events]
+        finally:
+            db.close()
+
+    def get_candidate_ids(self) -> List[str]:
+        """Returns sorted distinct candidate/student IDs present across sessions and behavioural events."""
+        db = self.SessionFactory()
+        try:
+            sess_ids = {r[0] for r in db.query(ExamSession.candidate_id).distinct().all() if r[0]}
+            evt_ids = {r[0] for r in db.query(BehaviouralEvent.student_id).distinct().all() if r[0]}
+            return sorted(sess_ids | evt_ids)
+        finally:
+            db.close()
+
+    def aggregate_verdicts_by_violation(
+        self,
+        dismissed_mode: str = "exclude",
+        normalizer: Optional[Any] = None,
+    ) -> Dict[str, Dict[str, Any]]:
+        """Aggregates CONFIRMED, FALSE_POSITIVE, DISMISSED, and PENDING verdicts grouped by violation type."""
+        db = self.SessionFactory()
+        try:
+            incidents = db.query(Incident).all()
+            grouped: Dict[str, Dict[str, Any]] = {}
+            for inc in incidents:
+                raw_type = inc.violation_type or "UNKNOWN"
+                key = normalizer(raw_type) if normalizer else raw_type
+                bucket = grouped.setdefault(
+                    key,
+                    {
+                        "violation_type": key,
+                        "raw_types": set(),
+                        "confirmed": 0,
+                        "false_positive": 0,
+                        "dismissed": 0,
+                        "pending": 0,
+                        "total_logged": 0,
+                        "evaluable_count": 0,
+                        "fp_rate": 0.0,
+                    },
+                )
+                bucket["raw_types"].add(raw_type)
+                bucket["total_logged"] += 1
+                verdict = (inc.proctor_verdict or "PENDING").upper()
+                if verdict == "CONFIRMED":
+                    bucket["confirmed"] += 1
+                elif verdict == "FALSE_POSITIVE":
+                    bucket["false_positive"] += 1
+                elif verdict == "DISMISSED":
+                    bucket["dismissed"] += 1
+                else:
+                    bucket["pending"] += 1
+
+            for bucket in grouped.values():
+                bucket["raw_types"] = sorted(bucket["raw_types"])
+                if dismissed_mode == "treat_as_fp":
+                    fp_num = bucket["false_positive"] + bucket["dismissed"]
+                    denom = bucket["confirmed"] + bucket["false_positive"] + bucket["dismissed"]
+                else:
+                    fp_num = bucket["false_positive"]
+                    denom = bucket["confirmed"] + bucket["false_positive"]
+                bucket["evaluable_count"] = denom
+                bucket["fp_rate"] = round(fp_num / denom, 4) if denom > 0 else 0.0
+            return grouped
+        finally:
+            db.close()
+
+    def save_calibration_snapshot(
+        self,
+        action: str,
+        status: str,
+        verdict_stats: Dict[str, Any],
+        old_weights: Dict[str, float],
+        new_weights: Dict[str, float],
+        notes: Optional[str] = None,
+    ) -> CalibrationSnapshot:
+        db = self.SessionFactory()
+        try:
+            snap = CalibrationSnapshot(
+                action=str(action).upper(),
+                status=str(status).upper(),
+                verdict_stats_json=json.dumps(verdict_stats or {}),
+                old_weights_json=json.dumps(old_weights or {}),
+                new_weights_json=json.dumps(new_weights or {}),
+                notes=notes,
+            )
+            db.add(snap)
+            db.commit()
+            db.refresh(snap)
+            return snap
+        finally:
+            db.close()
+
+    def get_calibration_history(self, limit: int = 50) -> List[Dict[str, Any]]:
+        db = self.SessionFactory()
+        try:
+            snaps = db.query(CalibrationSnapshot).order_by(desc(CalibrationSnapshot.id)).limit(limit).all()
+            return [s.to_dict() for s in snaps]
+        finally:
+            db.close()
+
+    def get_latest_calibration(self) -> Optional[Dict[str, Any]]:
+        hist = self.get_calibration_history(limit=1)
+        return hist[0] if hist else None
+
+    def purge_all_data(self) -> bool:
+        """Completely purges all historical sessions, incidents, events, calibrations, risk metrics, and clips."""
+        db = self.SessionFactory()
+        try:
+            db.query(BehaviouralEvent).delete()
+            db.query(CalibrationSnapshot).delete()
             db.query(RiskMetricLog).delete()
             db.query(Incident).delete()
             db.query(ExamSession).delete()

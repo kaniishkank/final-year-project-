@@ -1,0 +1,109 @@
+{
+  "phase": "Phase I Baseline (Track 0 Freeze)",
+  "git_tag": "phase1-baseline",
+  "git_commit": "2704adf2c6eb32447ff24e8ffc19952648778598",
+  "git_branch_when_recorded": "phase2-development",
+  "detector_architecture": "YOLOv8n (yolov8n.pt COCO + best.pt 30-epoch custom weights, dual-detector pipeline)",
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "python": "3.14.3",
+    "cpu_logical_cores": 8,
+    "ram_total_gb": 7.73
+  },
+  "copied_files": [
+    "config.yaml",
+    "requirements.txt",
+    "dataset\\data.yaml",
+    "dataset\\split_manifest.json",
+    "scripts\\heldout_eval_results.json",
+    "scripts\\benchmark_results.json",
+    "best.pt",
+    "yolov8n.pt"
+  ],
+  "dataset_test_count": 43,
+  "dataset_test_negative_count": 13,
+  "heldout_detection_metrics_test": {
+    "precision": 0.9893,
+    "recall": 1.0,
+    "map50": 0.995,
+    "map50_95": 0.9368,
+    "per_class": {
+      "exam_chit": {
+        "precision": 0.9815,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9404
+      },
+      "cell_phone": {
+        "precision": 0.9917,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9644
+      },
+      "book": {
+        "precision": 0.9948,
+        "recall": 1.0,
+        "map50": 0.995,
+        "map50_95": 0.9056
+      }
+    }
+  },
+  "pipeline_end_to_end_benchmark": {
+    "runs": 3,
+    "frames_per_run": 43,
+    "fps_mean": 6.08,
+    "fps_sd": 3.65,
+    "latency_ms_mean": 205.3,
+    "latency_ms_sd": 105.77,
+    "run_fps": [
+      3.23,
+      4.8,
+      10.19
+    ],
+    "run_latency_ms": [
+      309.58,
+      208.23,
+      98.09
+    ]
+  },
+  "negative_frame_fp_check": {
+    "total_negative_frames": 13,
+    "fp_example_count": 3,
+    "fp_examples": [
+      {
+        "image": "bg_neg_train_019.jpg",
+        "raw_non_person_dets": [],
+        "pipeline_score": 95.0,
+        "pipeline_violations": [
+          "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+        ]
+      },
+      {
+        "image": "bg_neg_train_020.jpg",
+        "raw_non_person_dets": [],
+        "pipeline_score": 95.0,
+        "pipeline_violations": [
+          "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+        ]
+      },
+      {
+        "image": "bg_neg_train_035.jpg",
+        "raw_non_person_dets": [
+          {
+            "class_name": "cell phone",
+            "conf": 0.88,
+            "box": [
+              42.6,
+              322.0,
+              202.2,
+              639.5
+            ]
+          }
+        ],
+        "pipeline_score": 0.0,
+        "pipeline_violations": []
+      }
+    ]
+  }
+}

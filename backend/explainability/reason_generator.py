@@ -37,6 +37,15 @@ class ReasonGenerator:
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
+        self.weights: Dict[str, float] = dict(self.config.get("weights", {}))
+
+    def update_config(self, config: Optional[Dict[str, Any]] = None):
+        """Hot-reloads explainability configuration and calibrated risk weights cleanly."""
+        if not config:
+            return
+        self.config = config
+        if "weights" in config and isinstance(config["weights"], dict):
+            self.weights = {k: float(v) for k, v in config["weights"].items()}
 
     def generate_explanation(
         self,
@@ -146,6 +155,16 @@ class ReasonGenerator:
                 )
             if not actions:
                 actions.append("Monitor gaze timeline; issue verbal prompt to look directly at the screen.")
+
+        # 8. Repeat-Event / Co-Occurrence Escalation Context
+        if "repeat_event_escalation" in factors and factors["repeat_event_escalation"] > 0:
+            bonus_val = float(factors["repeat_event_escalation"])
+            sentences.append(
+                f"Repeated or co-occurring behavioural anomalies within the monitoring window "
+                f"contributed +{bonus_val:.1f} bounded escalation risk."
+            )
+            if not actions:
+                actions.append("Inspect candidate behavioural timeline for repeated anomaly patterns.")
 
         # Fallback if empty
         if not headlines:
