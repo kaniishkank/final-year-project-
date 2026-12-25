@@ -33,6 +33,20 @@ detection:
   - laptop
   - headphone
   - remote
+adaptive_detection:
+  enabled: true
+  log_parameters: false
+  low_light_threshold: 85.0
+  high_glare_threshold: 215.0
+  low_contrast_threshold: 36.0
+  blur_threshold: 45.0
+  max_conf_delta: 0.06
+  conf_floor: 0.2
+  conf_ceil: 0.75
+  scale_min: 0.65
+  scale_max: 1.35
+  phone_min_area_floor: 450.0
+  occlusion_aware_nms: true
 evidence_recorder:
   codec: mp4v
   cooldown_seconds: 3

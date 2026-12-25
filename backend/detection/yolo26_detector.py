@@ -18,6 +18,7 @@ except Exception:
     pass
 
 from .base import BaseDetector, DetectionResult
+from .scene_analyzer import SceneQualityAnalyzer
 
 logger = logging.getLogger("EviGuard.Detector")
 
@@ -438,9 +439,13 @@ def detect_paper_chits(
     return paper_dets
 
 
-def apply_nms_suppression(detections: List[DetectionResult], iou_threshold: float = 0.28) -> List[DetectionResult]:
-    """Priority-based Non-Maximum Suppression to eliminate duplicate / redundant bounding boxes,
-    and guarantee that real cell phones ALWAYS take absolute precedence over overlapping book/notes reflections.
+def apply_nms_suppression(
+    detections: List[DetectionResult],
+    iou_threshold: float = 0.28,
+    occlusion_aware: bool = True,
+) -> List[DetectionResult]:
+    """Priority-based Non-Maximum Suppression to eliminate duplicate bounding boxes,
+    while allowing co-occurring / partially occluded phone + book + exam_chit detections when `occlusion_aware=True`.
     """
     if not detections or len(detections) <= 1:
         return detections
@@ -477,24 +482,38 @@ def apply_nms_suppression(detections: List[DetectionResult], iou_threshold: floa
             union = d_area + k_area - inter + 1e-6
             iou = inter / union
             containment = inter / (min(d_area, k_area) + 1e-6)
+            area_ratio = max(d_area, k_area) / (min(d_area, k_area) + 1e-6)
 
-            k_is_phone = (get_priority(kept) == 4)
-            d_is_phone = (get_priority(d) == 4)
+            k_prio = get_priority(kept)
+            d_prio = get_priority(d)
 
-            # 1. Phone precedence: A kept phone suppresses any overlapping book/paper/notes/hand
-            if k_is_phone and not d_is_phone:
-                if iou > 0.05 or containment > 0.10:
+            # 1. Phone precedence
+            if k_prio == 4 and d_prio < 4:
+                if d_prio == 1:
+                    if iou > 0.05 or containment > 0.10:
+                        suppressed = True
+                        break
+                elif occlusion_aware:
+                    # Suppress duplicate same-scale misclassification, preserve distinct co-occurring book/chit
+                    if iou > 0.55 or (containment > 0.70 and area_ratio < 1.8):
+                        suppressed = True
+                        break
+                elif iou > 0.05 or containment > 0.10:
                     suppressed = True
                     break
 
-            # 2. Book precedence: A kept book suppresses small chit inside it
-            if get_priority(kept) == 3 and get_priority(d) == 2:
-                if containment > 0.40 or iou > 0.20:
+            # 2. Book precedence over smaller chit
+            if k_prio == 3 and d_prio == 2:
+                if occlusion_aware:
+                    if iou > 0.50 or containment > 0.75:
+                        suppressed = True
+                        break
+                elif containment > 0.40 or iou > 0.20:
                     suppressed = True
                     break
 
             # 3. Same category / class NMS duplicate suppression
-            is_same = (kept.class_name == d.class_name) or (get_priority(kept) == get_priority(d))
+            is_same = (kept.class_name == d.class_name) or (k_prio == d_prio)
             if is_same and (iou > iou_threshold or containment > 0.50):
                 suppressed = True
                 break
@@ -533,6 +552,21 @@ class YOLO26Detector(BaseDetector):
         # Paper heuristic disabled by default (proven GitHub architecture delegates chits/books/phones cleanly)
         self.enable_paper_heuristic = bool(self.config.get("enable_paper_heuristic", False))
 
+        # Track 2 Adaptive Detection & Occlusion-Aware Overlap Configuration
+        adap_cfg = dict(self.config.get("adaptive_detection", {}))
+        self.occlusion_aware_nms = bool(adap_cfg.get("occlusion_aware_nms", True))
+        self.scene_analyzer = SceneQualityAnalyzer(
+            adap_cfg,
+            base_thresholds={
+                "phone_conf": self.phone_conf_threshold,
+                "book_conf": self.book_conf_threshold,
+                "person_conf": self.person_conf_threshold,
+                "default_conf": self.default_conf_threshold,
+                "phone_min_area": self.phone_min_area,
+            },
+        )
+        self.last_scene_params: Optional[Dict[str, Any]] = None
+
         self.model = None
         self._fallback_mode = False
 
@@ -554,7 +588,12 @@ class YOLO26Detector(BaseDetector):
             logger.warning(f"Could not load YOLO model ({e}). Initializing simulated/heuristic detector fallback.")
             self._fallback_mode = True
 
-    def _is_valid_phone_geometry(self, box: List[float], frame_shape: Optional[Tuple[int, ...]] = None) -> bool:
+    def _is_valid_phone_geometry(
+        self,
+        box: List[float],
+        frame_shape: Optional[Tuple[int, ...]] = None,
+        min_area_override: Optional[float] = None,
+    ) -> bool:
         """Validates cell phone bounding box: accepts portrait, landscape, and tilted angles
 
         both close-up to the camera and at proctored desk distance.
@@ -563,9 +602,10 @@ class YOLO26Detector(BaseDetector):
         bw = abs(x2 - x1)
         bh = abs(y2 - y1)
         area = bw * bh
+        min_area_req = float(min_area_override) if min_area_override is not None else self.phone_min_area
 
         # 1. Minimum Dimensions Check
-        if area < self.phone_min_area or bw < self.phone_min_w or bh < self.phone_min_h:
+        if area < min_area_req or bw < self.phone_min_w or bh < self.phone_min_h:
             return False
 
         # 2. Maximum Dimensions Check (allows close-up phone shown to camera up to 75% of frame)
@@ -720,8 +760,14 @@ class YOLO26Detector(BaseDetector):
         try:
             h, w = frame.shape[:2]
 
-            # Apply OpenCV CLAHE pre-processing on Luminance channel
-            proc_frame = self.apply_clahe(frame) if self.enable_clahe else frame
+            # Track 2: Runtime Scene Quality Measurement & Conditional CLAHE
+            adap_params = self.scene_analyzer.analyze(
+                frame,
+                face_box=student_bbox,
+                force_clahe=bool(self.enable_clahe),
+            )
+            self.last_scene_params = adap_params.to_dict()
+            proc_frame = self.apply_clahe(frame) if adap_params.use_clahe else frame
 
             # Single-pass high-speed YOLOv8n inference, conf=0.15, iou=0.28, imgsz=self.imgsz, augment=False
             results = self.model.predict(
@@ -745,8 +791,18 @@ class YOLO26Detector(BaseDetector):
                     c_id = int(boxes.cls[i].cpu().numpy())
                     c_name = r.names.get(c_id, str(c_id)).lower()
                     c_conf = float(boxes.conf[i].cpu().numpy())
-                    if (c_name == "person" or "person" in c_name) and c_conf >= self.person_conf_threshold:
+                    if (c_name == "person" or "person" in c_name) and c_conf >= adap_params.person_conf:
                         person_boxes.append(boxes.xyxy[i].cpu().numpy().tolist())
+
+            # Refine scale-aware bounds using detected person_boxes if available
+            if person_boxes:
+                adap_params = self.scene_analyzer.analyze(
+                    frame,
+                    person_boxes=person_boxes,
+                    face_box=student_bbox,
+                    force_clahe=bool(self.enable_clahe),
+                )
+                self.last_scene_params = adap_params.to_dict()
 
             for r in results:
                 boxes = r.boxes
@@ -776,7 +832,7 @@ class YOLO26Detector(BaseDetector):
 
                     # 1. Validation for Person (Class 0 in COCO, or Class 4 in custom model)
                     if cls_name == "person" or (cls_name.startswith("person") and "non" not in cls_name):
-                        if conf < self.person_conf_threshold:
+                        if conf < adap_params.person_conf:
                             continue
                         cls_name = "person"
                         cls_id = 0
@@ -787,8 +843,11 @@ class YOLO26Detector(BaseDetector):
                     elif cls_name in ("cell phone", "phone", "mobile phone", "telephone", "cell_phone") or (
                         "phone" in cls_name and "head" not in cls_name and "ear" not in cls_name
                     ):
-                        min_phone_conf = self.phone_conf_threshold if is_custom_model else max(0.60, self.phone_conf_threshold)
+                        min_phone_conf = adap_params.phone_conf if is_custom_model else max(0.60, adap_params.phone_conf)
                         if conf < min_phone_conf:
+                            continue
+
+                        if not self._is_valid_phone_geometry(box, frame_shape=frame.shape, min_area_override=adap_params.phone_min_area):
                             continue
 
                         # Frame size gate: A smartphone cannot cover oversized region (>35% frame or >65% height)
@@ -804,12 +863,12 @@ class YOLO26Detector(BaseDetector):
 
                     # 3. Validation for Book / Paper / Notes (COCO Class 73, or Class 2 in custom best.pt)
                     elif cls_name in ("book", "notebook") or ("book" in cls_name):
-                        if conf < self.book_conf_threshold:
+                        if conf < adap_params.book_conf:
                             continue
 
-                        # Minimum Size Gate for Books: custom model allows smaller desk books (>= 4,000 px²); COCO uses >= 28,000 px²
-                        min_book_area = 4000.0 if is_custom_model else 28000.0
-                        min_book_w = 50.0 if is_custom_model else 150.0
+                        # Minimum Size Gate for Books (bounded scale-adaptive)
+                        min_book_area = adap_params.book_min_area_custom if is_custom_model else adap_params.book_min_area_coco
+                        min_book_w = (50.0 * adap_params.object_scale) if is_custom_model else (150.0 * adap_params.object_scale)
                         if box_area < min_book_area or bw < min_book_w:
                             continue
 
@@ -822,7 +881,7 @@ class YOLO26Detector(BaseDetector):
 
                     # 4. Disambiguation for Large Book / Textbook mistakenly detected as Laptop (Class 63)
                     elif cls_name in ("laptop",):
-                        if conf < self.default_conf_threshold:
+                        if conf < adap_params.default_conf:
                             continue
                         rx1, ry1, rx2, ry2 = [int(v) for v in box]
                         rx1, ry1 = max(0, rx1), max(0, ry1)
@@ -932,7 +991,11 @@ class YOLO26Detector(BaseDetector):
                         detections.append(pd)
 
             # Apply Class-Aware Non-Maximum Suppression to eliminate duplicate / multi-scale bounding boxes
-            detections = apply_nms_suppression(detections, iou_threshold=self.iou_threshold)
+            detections = apply_nms_suppression(
+                detections,
+                iou_threshold=self.iou_threshold,
+                occlusion_aware=self.occlusion_aware_nms,
+            )
 
             # If YOLO detects class Phone (or class ID 1, 67) with confidence >= 0.28, suppress any hand gesture / finger signalling flags on that frame
             has_phone_detected = any(

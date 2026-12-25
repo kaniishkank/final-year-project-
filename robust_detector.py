@@ -10,6 +10,9 @@ import numpy as np
 import torch
 from ultralytics import YOLO
 
+from backend.detection.scene_analyzer import SceneQualityAnalyzer
+from backend.detection.yolo26_detector import apply_clahe_preprocessing
+
 # MediaPipe Solutions compatibility shim for Python 3.14+
 if not hasattr(mp, "solutions"):
     mp.solutions = types.SimpleNamespace()
@@ -90,7 +93,7 @@ class EviGuardRobustEngine:
     UNIFIED_THREAT = 95
     UNIFIED_COLOR = (0, 0, 255)  # BGR Red
 
-    def __init__(self, model_path: Optional[str] = None):
+    def __init__(self, model_path: Optional[str] = None, adaptive_config: Optional[Dict[str, Any]] = None):
         candidate_weights = []
         if model_path:
             candidate_weights.append(model_path)
@@ -104,6 +107,20 @@ class EviGuardRobustEngine:
 
         self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
         self.use_half = bool(torch.cuda.is_available())
+
+        # Track 2: Runtime Scene Quality Analyzer & Bounded Adaptive Thresholds
+        self.adaptive_config = dict(adaptive_config or {})
+        self.occlusion_aware_overlap = bool(self.adaptive_config.get("occlusion_aware_nms", True))
+        self.scene_analyzer = SceneQualityAnalyzer(
+            self.adaptive_config,
+            base_thresholds={
+                "robust_phone_conf": 0.35,
+                "robust_book_conf": 0.25,
+                "phone_min_area": 1200.0,
+            },
+        )
+        self.last_scene_params: Optional[Dict[str, Any]] = None
+        self._last_frame_thumb: Optional[np.ndarray] = None
 
         # MediaPipe detectors
         self.mp_face = mp.solutions.face_mesh.FaceMesh(
@@ -234,16 +251,26 @@ class EviGuardRobustEngine:
 
         return False
 
-    def classify_detection(self, raw_class_name: str, x1: int, y1: int, x2: int, y2: int, conf: float) -> Optional[str]:
+    def classify_detection(
+        self,
+        raw_class_name: str,
+        x1: int,
+        y1: int,
+        x2: int,
+        y2: int,
+        conf: float,
+        phone_conf_thresh: float = 0.35,
+        book_conf_thresh: float = 0.25,
+    ) -> Optional[str]:
         """
         Target Object Coverage:
         Any detection containing 'paper', 'chit', 'document', 'note', 'book', 'phone', or 'cell phone'
         maps directly to VIOLATION: UNAUTHORIZED_EXAM_MATERIAL (Threat 95, Red Box).
-        Confidence: >= 0.25 for books; >= 0.35 for all other objects.
+        Confidence thresholds are bounded around 0.25 (books) / 0.35 (other objects).
         """
         cls_lower = raw_class_name.lower()
         is_book = ("book" in cls_lower or "textbook" in cls_lower or "notebook" in cls_lower)
-        min_conf = 0.25 if is_book else 0.35
+        min_conf = float(book_conf_thresh) if is_book else float(phone_conf_thresh)
         if conf < min_conf:
             return None
 
@@ -274,17 +301,14 @@ class EviGuardRobustEngine:
         self,
         frame: np.ndarray,
         hand_landmarks_list: List[Any],
-        nose_pt: Optional[Tuple[int, int]] = None
+        nose_pt: Optional[Tuple[int, int]] = None,
+        hsv_v_min: int = 200,
+        min_area: int = 600,
+        max_area: int = 8000,
     ) -> List[Dict[str, Any]]:
         """
         Computer Vision Paper-Slip Extractor (Inside Hand ROI):
-        For tiny chits that raw YOLO might miss:
-        When MediaPipe detects hand coordinates (wrist and knuckles), crop the bounding box around the candidate's hand.
-        Run a rapid high-contrast white contour check:
-        - Convert hand crop to HSV.
-        - Threshold for high brightness (V > 200) and low saturation (S < 45) (characteristic of bright white paper against human skin).
-        - If a distinct, solid rectangular contour with area between 600 px and 8,000 px is held inside the hand boundary for >= 3 consecutive frames, flag:
-          VIOLATION: UNAUTHORIZED_EXAM_MATERIAL (PAPER CHIT DETECTED) (Threat 95, Red Box).
+        Uses scene-adaptive HSV brightness gate (`hsv_v_min`) and area bounds `[min_area, max_area]`.
         """
         if not hand_landmarks_list:
             self.chit_consecutive_frames = 0
@@ -314,9 +338,9 @@ class EviGuardRobustEngine:
             if hand_crop.size == 0:
                 continue
 
-            # Convert to HSV and threshold for white paper
+            # Convert to HSV and threshold for white paper using adaptive brightness gate
             hsv = cv2.cvtColor(hand_crop, cv2.COLOR_BGR2HSV)
-            lower_white = np.array([0, 0, 200], dtype=np.uint8)
+            lower_white = np.array([0, 0, int(hsv_v_min)], dtype=np.uint8)
             upper_white = np.array([180, 45, 255], dtype=np.uint8)
             white_mask = cv2.inRange(hsv, lower_white, upper_white)
 
@@ -330,8 +354,7 @@ class EviGuardRobustEngine:
 
             for cnt in contours:
                 area = cv2.contourArea(cnt)
-                # Area between 600 px and 8,000 px
-                if area < 600 or area > 8000:
+                if area < int(min_area) or area > int(max_area):
                     continue
 
                 rx, ry, rw, rh = cv2.boundingRect(cnt)
@@ -384,15 +407,19 @@ class EviGuardRobustEngine:
 
         return []
 
-    def _detect_hand_paper_chit(self, frame: np.ndarray, hand_landmarks: Any) -> Optional[Dict[str, Any]]:
+    def _detect_hand_paper_chit(
+        self,
+        frame: np.ndarray,
+        hand_landmarks: Any,
+        lab_l_min: int = 145,
+        lab_ring_delta: float = 22.0,
+        min_area: int = 110,
+        max_area: int = 9000,
+    ) -> Optional[Dict[str, Any]]:
         """
         Isolated LAB-Space Paper Chit Detector:
-        Runs only when MediaPipe Hands detects a hand and no YOLO phone/book violation is already active on that hand.
-        Uses lighting-invariant CIE LAB color-space (L > 145, neutral chroma: |A-128| < 16, B < 146),
-        adaptive contour area (110 - 9000 px) & aspect ratio (0.15 - 6.5), polygon check (4-8 vertices),
-        fingertip-proximity contact verification (18px margin with fingertip/DIP landmarks or >= 2 hand landmarks),
-        outer boundary contrast check against local hand/skin ring (paper_L - ring_L >= 22.0),
-        and fast 2-frame trigger with 1-frame grace period.
+        Uses scene-adaptive CIE LAB lightness (`lab_l_min`), contour area bounds `[min_area, max_area]`,
+        polygon/fingertip checks, and outer boundary contrast (`lab_ring_delta`).
         """
         # Initialize internal streak and grace attributes if not already present
         if not hasattr(self, "_chit_detected_streak"):
@@ -425,13 +452,13 @@ class EviGuardRobustEngine:
         if crop.size == 0 or crop.shape[0] < 30 or crop.shape[1] < 30:
             return None
 
-        # 2. Lighting-Invariant Real Paper in CIE LAB (L > 145, neutral chroma)
+        # 2. Adaptive CIE LAB paper surface check
         lab = cv2.cvtColor(crop, cv2.COLOR_BGR2LAB)
         L, A, B = cv2.split(lab)
 
         # White/ruled paper has high L and neutral A/B (~128), unlike skin
         paper_mask = (
-            (L > 145) & (np.abs(A.astype(int) - 128) < 16) & (B.astype(int) < 146)
+            (L > int(lab_l_min)) & (np.abs(A.astype(int) - 128) < 16) & (B.astype(int) < 146)
         ).astype(np.uint8) * 255
 
         # Single 3x3 morphological close to connect ink lines across the paper
@@ -445,8 +472,7 @@ class EviGuardRobustEngine:
         if contours:
             for cnt in contours:
                 area = cv2.contourArea(cnt)
-                # Lower minimum contour area: 110 to 9000 pixels
-                if area < 110 or area > 9000:
+                if area < int(min_area) or area > int(max_area):
                     continue
 
                 rx, ry, rw, rh = cv2.boundingRect(cnt)
@@ -514,8 +540,8 @@ class EviGuardRobustEngine:
                 paper_L_mean = float(np.mean(L[paper_pixels]))
                 ring_L_mean = float(np.mean(L[ring_pixels]))
 
-                # Paper candidate must be at least +22 lightness units brighter than surrounding ring
-                if (paper_L_mean - ring_L_mean) < 22.0:
+                # Paper candidate must be noticeably brighter than surrounding ring (adaptive delta)
+                if (paper_L_mean - ring_L_mean) < float(lab_ring_delta):
                     continue
 
                 # Valid paper slip detected
@@ -628,12 +654,28 @@ class EviGuardRobustEngine:
                     hx1, hy1, hx2, hy2 = hb[:4]
                     hand_pts.append((int((hx1 + hx2) / 2), int((hy1 + hy2) / 2)))
 
-        # 3. Fast YOLO Inference (Every 2nd Frame at imgsz=320)
+        # Track 2: Runtime scene analysis & conditional CLAHE
+        adap_params = self.scene_analyzer.analyze(frame, face_box=student_face_box)
+        self.last_scene_params = adap_params.to_dict()
+
+        # Scene-switch guard: clear cached_detections if frame differs drastically (e.g. non-contiguous test images)
+        thumb = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (32, 24), interpolation=cv2.INTER_AREA)
+        scene_switched = False
+        if self._last_frame_thumb is not None:
+            mean_diff = float(np.mean(np.abs(thumb.astype(np.float32) - self._last_frame_thumb.astype(np.float32))))
+            if mean_diff > 28.0:
+                scene_switched = True
+                self.cached_detections = []
+        self._last_frame_thumb = thumb
+
+        # 3. Fast YOLO Inference (Every 2nd Frame at imgsz=320, or on scene switch)
         raw_detections: List[Dict[str, Any]] = []
-        if self.frame_count % 2 == 0:
+        if self.frame_count % 2 == 0 or scene_switched:
+            yolo_input = apply_clahe_preprocessing(frame) if adap_params.use_clahe else frame
+            min_yolo_conf = round(min(adap_params.robust_book_conf, adap_params.robust_phone_conf), 4)
             predict_kwargs = {
-                "source": frame,
-                "conf": 0.25,
+                "source": yolo_input,
+                "conf": min_yolo_conf,
                 "imgsz": 320,
                 "verbose": False
             }
@@ -650,15 +692,18 @@ class EviGuardRobustEngine:
                 x1, y1, x2, y2 = map(int, b.xyxy[0].tolist())
                 cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
 
-                # A. Classify unified malpractice
-                matched_label = self.classify_detection(cls_name, x1, y1, x2, y2, conf)
+                # A. Classify unified malpractice with scene-adaptive confidence bounds
+                matched_label = self.classify_detection(
+                    cls_name, x1, y1, x2, y2, conf,
+                    phone_conf_thresh=adap_params.robust_phone_conf,
+                    book_conf_thresh=adap_params.robust_book_conf,
+                )
                 if not matched_label:
                     continue
 
                 is_book = ("book" in cls_name or "textbook" in cls_name or "notebook" in cls_name)
 
                 # B. Facial Core Masking (50px radius suppression around nose tip landmark 1)
-                # Disabled for books only: open books held near the face must still trigger
                 if not is_book and nose_pt:
                     if math.hypot(cx - nose_pt[0], cy - nose_pt[1]) <= 50:
                         continue
@@ -666,7 +711,6 @@ class EviGuardRobustEngine:
                         continue
 
                 # C. MediaPipe Hand-Anchor Verification
-                # Bypassed for books only: fingers often grip far edge or hidden behind cover
                 if not is_book:
                     is_near_hand = False
                     if hand_pts:
@@ -695,21 +739,35 @@ class EviGuardRobustEngine:
                     "color": self.UNIFIED_COLOR
                 })
 
-            # Check Computer Vision Paper-Slip Extractor (Inside Hand ROI)
-            paper_chits = self._detect_handheld_paper(frame, hand_lms, nose_pt)
+            # Check Computer Vision Paper-Slip Extractor (Inside Hand ROI) with adaptive lighting/area bounds
+            paper_chits = self._detect_handheld_paper(
+                frame,
+                hand_lms,
+                nose_pt,
+                hsv_v_min=adap_params.hsv_v_min,
+                min_area=max(350, adap_params.chit_min_area * 4),
+                max_area=adap_params.chit_max_area,
+            )
             if paper_chits:
                 raw_detections.extend(paper_chits)
 
+            raw_detections = self.resolve_overlaps(raw_detections, occlusion_aware=self.occlusion_aware_overlap)
             self.cached_detections = raw_detections
         else:
-            # Check paper chits also on odd frames to maintain smooth consecutive tracking
-            paper_chits = self._detect_handheld_paper(frame, hand_lms, nose_pt)
+            paper_chits = self._detect_handheld_paper(
+                frame,
+                hand_lms,
+                nose_pt,
+                hsv_v_min=adap_params.hsv_v_min,
+                min_area=max(350, adap_params.chit_min_area * 4),
+                max_area=adap_params.chit_max_area,
+            )
             raw_detections = list(self.cached_detections)
             if paper_chits:
                 raw_detections.extend(paper_chits)
 
         # Check Isolated LAB-Space Paper Chit Detector on detected hands
-        # (Runs only when MediaPipe Hands detects a hand and no YOLO phone/book violation is already active on that hand)
+        # Only skip if a YOLO box heavily encloses (>45% overlap) the hand chit candidate, preserving co-occurring phone/book + chit
         found_lab_chit = None
         if hand_lms:
             for hl in hand_lms:
@@ -718,14 +776,31 @@ class EviGuardRobustEngine:
                 if h_xs and h_ys:
                     hx1, hx2 = min(h_xs) - 15, max(h_xs) + 15
                     hy1, hy2 = min(h_ys) - 15, max(h_ys) + 15
-                    yolo_active = any(
-                        d.get("secondary_tag") in ("phone", "book") and
-                        not (d["box"][2] < hx1 or d["box"][0] > hx2 or d["box"][3] < hy1 or d["box"][1] > hy2)
-                        for d in raw_detections if "box" in d and len(d["box"]) >= 4
+                    h_area = max(1, (hx2 - hx1) * (hy2 - hy1))
+                    chit = self._detect_hand_paper_chit(
+                        frame,
+                        hl,
+                        lab_l_min=adap_params.lab_L_min,
+                        lab_ring_delta=adap_params.lab_ring_delta,
+                        min_area=adap_params.chit_min_area,
+                        max_area=adap_params.chit_max_area,
                     )
-                    if not yolo_active:
-                        chit = self._detect_hand_paper_chit(frame, hl)
-                        if chit:
+                    if chit:
+                        cx1, cy1, cx2, cy2 = chit["box"]
+                        c_area = max(1.0, (cx2 - cx1) * (cy2 - cy1))
+                        heavily_occluded = False
+                        for d in raw_detections:
+                            if d.get("secondary_tag") in ("phone", "book") and "box" in d and len(d["box"]) >= 4:
+                                dx1, dy1, dx2, dy2 = d["box"]
+                                ix1, iy1 = max(cx1, dx1), max(cy1, dy1)
+                                ix2, iy2 = min(cx2, dx2), min(cy2, dy2)
+                                inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+                                d_area = max(1.0, (dx2 - dx1) * (dy2 - dy1))
+                                iou = inter / (c_area + d_area - inter + 1e-6)
+                                if iou > 0.45 or (inter / c_area) > 0.65:
+                                    heavily_occluded = True
+                                    break
+                        if not heavily_occluded:
                             found_lab_chit = chit
                             break
 
@@ -781,6 +856,47 @@ class EviGuardRobustEngine:
             cv2.putText(out, caption, (x1 + 4, max(0, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
         return out
 
+    def resolve_overlaps(self, detections: List[Dict[str, Any]], occlusion_aware: bool = True) -> List[Dict[str, Any]]:
+        """Deduplicates overlapping boxes while preserving distinct co-occurring phone/book/chit objects."""
+        if not detections or len(detections) <= 1:
+            return detections
+        prio_map = {"phone": 4, "book": 3, "notes": 2, "device": 2, "headphone": 1, "material": 1}
+        sorted_dets = sorted(
+            detections,
+            key=lambda d: (prio_map.get(d.get("secondary_tag", "material"), 0), float(d.get("conf", 0.0))),
+            reverse=True,
+        )
+        kept: List[Dict[str, Any]] = []
+        for cand in sorted_dets:
+            cb = cand.get("box")
+            if not cb or len(cb) < 4:
+                continue
+            cx1, cy1, cx2, cy2 = [float(v) for v in cb]
+            c_area = max(1.0, (cx2 - cx1) * (cy2 - cy1))
+            c_tag = cand.get("secondary_tag", "material")
+            drop = False
+            for k in kept:
+                kb = k["box"]
+                kx1, ky1, kx2, ky2 = [float(v) for v in kb]
+                k_area = max(1.0, (kx2 - kx1) * (ky2 - ky1))
+                ix1, iy1 = max(cx1, kx1), max(cy1, ky1)
+                ix2, iy2 = min(cx2, kx2), min(cy2, ky2)
+                inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+                iou = inter / (c_area + k_area - inter + 1e-6)
+                containment = inter / min(c_area, k_area)
+                k_tag = k.get("secondary_tag", "material")
+                if k_tag == c_tag and (iou > 0.35 or containment > 0.55):
+                    drop = True
+                    break
+                if k_tag != c_tag:
+                    thresh_iou = 0.55 if occlusion_aware else 0.10
+                    if iou > thresh_iou:
+                        drop = True
+                        break
+            if not drop:
+                kept.append(cand)
+        return kept
+
     def reset_tracks(self):
         """Reset temporal rolling buffers."""
         self.history.clear()
@@ -788,3 +904,4 @@ class EviGuardRobustEngine:
         self.chit_consecutive_frames = 0
         self.lab_chit_streak = 0
         self.frame_count = 0
+        self._last_frame_thumb = None

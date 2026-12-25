@@ -150,13 +150,18 @@ class EviGuardPipeline:
         det_cfg["phone_confidence_threshold"] = float(self.config.get("detection", {}).get("phone_confidence_threshold", 0.28))
         det_cfg["book_confidence_threshold"] = float(self.config.get("detection", {}).get("book_confidence_threshold", 0.28))
         det_cfg["person_confidence_threshold"] = float(self.config.get("detection", {}).get("person_confidence_threshold", 0.28))
+        det_cfg["adaptive_detection"] = dict(self.config.get("adaptive_detection", {}))
         self.phone_conf_threshold = det_cfg["phone_confidence_threshold"]
         self.book_conf_threshold = det_cfg["book_confidence_threshold"]
         model_type = det_cfg.get("model_type", "yolov8")
         self.detector = DetectorFactory.create_detector(model_type, det_cfg)
         
         self.tracker = CustomTracker(self.config.get("tracking", {}))
-        self.robust_engine = EviGuardRobustEngine(model_path=robust_model_path)
+        self.robust_engine = EviGuardRobustEngine(
+            model_path=robust_model_path,
+            adaptive_config=det_cfg["adaptive_detection"],
+        )
+        self.last_scene_params: Optional[Dict[str, Any]] = None
         self.pose_gaze = PoseGazeEstimator(self.config.get("pose_gaze", {}))
         self.risk_engine = RiskEngine(self.config.get("risk_engine", {}))
         explain_cfg = dict(self.config.get("explainability", {}))
@@ -452,6 +457,10 @@ class EviGuardPipeline:
             s_bbox = getattr(pose_gaze_result, "face_box", None) if pose_gaze_result else None
             h_boxes = getattr(pose_gaze_result, "hand_boxes", None) if pose_gaze_result else None
             verified_viols, _ = self.robust_engine.process(frame, student_face_box=s_bbox, hand_boxes=h_boxes)
+            self.last_scene_params = (
+                getattr(self.detector, "last_scene_params", None)
+                or getattr(self.robust_engine, "last_scene_params", None)
+            )
             for v in verified_viols:
                 sec_tag = v.get("secondary_tag", v.get("category", "material"))
                 c_id = 67 if sec_tag == "phone" else (2 if sec_tag == "headphone" else (63 if sec_tag == "device" else 73))

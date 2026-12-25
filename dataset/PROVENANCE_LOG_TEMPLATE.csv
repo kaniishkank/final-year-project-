@@ -1,0 +1,6 @@
+source_id,date,source_type,media_count,lighting_condition,camera_angle,occlusion_present,target_classes_or_distractors,consent_ref_or_url,license,split_assigned,verified_by
+v1_existing_exam,2026-12-07,existing_static_cohort,287,mixed,webcam,mixed,"exam_chit, cell_phone, book, bg_neg",Internal Phase I Dataset,Internal Academic (Team 29),train/val/test,Team 29
+sess01_normal_phone,2026-12-25,staged_exam_image,0,normal,eye_level,partial_hand,cell_phone,[INSERT CONSENT/FACILITY REF],Internal Academic (KPR IET Team 29 - Consented),train,
+sess02_dim_chit,2026-12-25,staged_exam_image,0,dim,elevated_laptop,partial_hand,exam_chit,[INSERT CONSENT/FACILITY REF],Internal Academic (KPR IET Team 29 - Consented),val,
+dist01_desk_items,2026-12-25,physical_distractor_negative,0,mixed,eye_level,none,"pen, calculator, bottle, eyeglasses, hands (background/negative)",[INSERT CONSENT/FACILITY REF],Internal Academic (KPR IET Team 29 - Consented),test,
+clip01_behavioural,2026-12-25,staged_video_clip,0,normal,eye_level,partial_hand,"GAZE_DEVIATION, HAND_SIGNALLING, PHONE_DETECTED",[INSERT CONSENT/FACILITY REF],Internal Academic (KPR IET Team 29 - Consented),eval_video_only,
