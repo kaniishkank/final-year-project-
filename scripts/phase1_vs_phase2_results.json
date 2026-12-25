@@ -1,0 +1,497 @@
+{
+  "evaluation_timestamp": "2026-12-25 11:46:29",
+  "git_branch": "phase2-development",
+  "git_commit_evaluated": "0eeba09",
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "python": "3.14.3",
+    "cpu_logical_cores": 8,
+    "ram_total_gb": 7.73
+  },
+  "phase1_frozen_baseline": {
+    "git_tag": "phase1-baseline",
+    "git_commit": "2704adf2c6eb32447ff24e8ffc19952648778598",
+    "heldout_detection_metrics_test": {
+      "precision": 0.9893,
+      "recall": 1.0,
+      "map50": 0.995,
+      "map50_95": 0.9368,
+      "per_class": {
+        "exam_chit": {
+          "precision": 0.9815,
+          "recall": 1.0,
+          "map50": 0.995,
+          "map50_95": 0.9404
+        },
+        "cell_phone": {
+          "precision": 0.9917,
+          "recall": 1.0,
+          "map50": 0.995,
+          "map50_95": 0.9644
+        },
+        "book": {
+          "precision": 0.9948,
+          "recall": 1.0,
+          "map50": 0.995,
+          "map50_95": 0.9056
+        }
+      }
+    },
+    "pipeline_end_to_end_benchmark": {
+      "runs": 3,
+      "frames_per_run": 43,
+      "fps_mean": 6.08,
+      "fps_sd": 3.65,
+      "latency_ms_mean": 205.3,
+      "latency_ms_sd": 105.77,
+      "run_fps": [
+        3.23,
+        4.8,
+        10.19
+      ],
+      "run_latency_ms": [
+        309.58,
+        208.23,
+        98.09
+      ]
+    },
+    "negative_frame_fp_check": {
+      "total_negative_frames": 13,
+      "fp_example_count": 3,
+      "fp_examples": [
+        {
+          "image": "bg_neg_train_019.jpg",
+          "raw_non_person_dets": [],
+          "pipeline_score": 95.0,
+          "pipeline_violations": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ]
+        },
+        {
+          "image": "bg_neg_train_020.jpg",
+          "raw_non_person_dets": [],
+          "pipeline_score": 95.0,
+          "pipeline_violations": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ]
+        },
+        {
+          "image": "bg_neg_train_035.jpg",
+          "raw_non_person_dets": [
+            {
+              "class_name": "cell phone",
+              "conf": 0.88,
+              "box": [
+                42.6,
+                322.0,
+                202.2,
+                639.5
+              ]
+            }
+          ],
+          "pipeline_score": 0.0,
+          "pipeline_violations": []
+        }
+      ]
+    }
+  },
+  "phase2_evaluation": {
+    "lighting_comparison": [
+      {
+        "condition": "normal",
+        "baseline_static": {
+          "condition": "normal",
+          "images": 43,
+          "tp": 35,
+          "fp": 0,
+          "fn": 3,
+          "precision": 1.0,
+          "recall": 0.9211,
+          "clahe_activation_rate": 0.0
+        },
+        "adaptive_phase2": {
+          "condition": "normal",
+          "images": 43,
+          "tp": 37,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.9737,
+          "clahe_activation_rate": 0.488
+        }
+      },
+      {
+        "condition": "dim",
+        "baseline_static": {
+          "condition": "dim",
+          "images": 43,
+          "tp": 34,
+          "fp": 0,
+          "fn": 4,
+          "precision": 1.0,
+          "recall": 0.8947,
+          "clahe_activation_rate": 0.0
+        },
+        "adaptive_phase2": {
+          "condition": "dim",
+          "images": 43,
+          "tp": 37,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.9737,
+          "clahe_activation_rate": 1.0
+        }
+      },
+      {
+        "condition": "low_contrast",
+        "baseline_static": {
+          "condition": "low_contrast",
+          "images": 43,
+          "tp": 35,
+          "fp": 0,
+          "fn": 3,
+          "precision": 1.0,
+          "recall": 0.9211,
+          "clahe_activation_rate": 0.0
+        },
+        "adaptive_phase2": {
+          "condition": "low_contrast",
+          "images": 43,
+          "tp": 37,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.9737,
+          "clahe_activation_rate": 0.977
+        }
+      },
+      {
+        "condition": "bright_glare",
+        "baseline_static": {
+          "condition": "bright_glare",
+          "images": 43,
+          "tp": 35,
+          "fp": 0,
+          "fn": 3,
+          "precision": 1.0,
+          "recall": 0.9211,
+          "clahe_activation_rate": 0.0
+        },
+        "adaptive_phase2": {
+          "condition": "bright_glare",
+          "images": 43,
+          "tp": 37,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.9737,
+          "clahe_activation_rate": 0.698
+        }
+      }
+    ],
+    "phase1_fp_examples_comparison": [
+      {
+        "image": "bg_neg_train_019.jpg",
+        "baseline_static_yolo_non_person": [],
+        "adaptive_yolo_non_person": [],
+        "adaptive_pipeline_seq": {
+          "pipeline_score": 35.0,
+          "pipeline_violations": [
+            "HEAD_TURN (LEFT)"
+          ]
+        },
+        "adaptive_scene_params": {
+          "luminance": 185.15,
+          "contrast": 78.18,
+          "blur": 1362.27,
+          "object_scale": 1.35,
+          "lighting_condition": "normal",
+          "use_clahe": false,
+          "adaptive_enabled": true,
+          "phone_conf": 0.28,
+          "book_conf": 0.28,
+          "person_conf": 0.28,
+          "default_conf": 0.28,
+          "robust_phone_conf": 0.35,
+          "robust_book_conf": 0.25,
+          "phone_min_area": 1620.0,
+          "book_min_area_custom": 5400.0,
+          "book_min_area_coco": 37800.0,
+          "chit_min_area": 148,
+          "chit_max_area": 12150,
+          "lab_L_min": 160,
+          "lab_ring_delta": 24.4,
+          "hsv_v_min": 215
+        },
+        "audit_note": "Phase I baseline pipeline flagged 95.0 CRITICAL via stale carryover; Phase II adaptive pipeline eliminated unauthorized_material FP."
+      },
+      {
+        "image": "bg_neg_train_020.jpg",
+        "baseline_static_yolo_non_person": [],
+        "adaptive_yolo_non_person": [],
+        "adaptive_pipeline_seq": {
+          "pipeline_score": 65.0,
+          "pipeline_violations": [
+            "FLAG: FINGER SIGNALLING (2 Extended Fingers)"
+          ]
+        },
+        "adaptive_scene_params": {
+          "luminance": 165.35,
+          "contrast": 66.81,
+          "blur": 1096.5,
+          "object_scale": 1.327,
+          "lighting_condition": "normal",
+          "use_clahe": false,
+          "adaptive_enabled": true,
+          "phone_conf": 0.28,
+          "book_conf": 0.28,
+          "person_conf": 0.28,
+          "default_conf": 0.28,
+          "robust_phone_conf": 0.35,
+          "robust_book_conf": 0.25,
+          "phone_min_area": 1592.4,
+          "book_min_area_custom": 5308.0,
+          "book_min_area_coco": 37156.0,
+          "chit_min_area": 146,
+          "chit_max_area": 11943,
+          "lab_L_min": 155,
+          "lab_ring_delta": 23.6,
+          "hsv_v_min": 212
+        },
+        "audit_note": "Phase I baseline pipeline flagged 95.0 CRITICAL via stale carryover; Phase II adaptive pipeline eliminated unauthorized_material FP."
+      },
+      {
+        "image": "bg_neg_train_035.jpg",
+        "baseline_static_yolo_non_person": [
+          {
+            "class_name": "cell phone",
+            "conf": 0.88
+          }
+        ],
+        "adaptive_yolo_non_person": [
+          {
+            "class_name": "cell phone",
+            "conf": 0.88
+          }
+        ],
+        "adaptive_pipeline_seq": {
+          "pipeline_score": 65.0,
+          "pipeline_violations": [
+            "FLAG: FINGER SIGNALLING (2 Extended Fingers)",
+            "SUSPICIOUS_DOWNWARD_SCRUTINY"
+          ]
+        },
+        "adaptive_scene_params": {
+          "luminance": 119.28,
+          "contrast": 99.05,
+          "blur": 1610.25,
+          "object_scale": 0.65,
+          "lighting_condition": "normal",
+          "use_clahe": false,
+          "adaptive_enabled": true,
+          "phone_conf": 0.28,
+          "book_conf": 0.28,
+          "person_conf": 0.28,
+          "default_conf": 0.28,
+          "robust_phone_conf": 0.35,
+          "robust_book_conf": 0.25,
+          "phone_min_area": 780.0,
+          "book_min_area_custom": 2600.0,
+          "book_min_area_coco": 18200.0,
+          "chit_min_area": 75,
+          "chit_max_area": 9000,
+          "lab_L_min": 144,
+          "lab_ring_delta": 21.8,
+          "hsv_v_min": 198
+        },
+        "audit_note": "Audit finding: image visibly contains a handheld smartphone despite empty negative label file (annotation error in Phase I bg_neg split)."
+      }
+    ],
+    "pipeline_end_to_end_benchmark": {
+      "runs": 3,
+      "frames_per_run": 43,
+      "total_duration_s": 46.85,
+      "resolution": "640x480",
+      "sampling_stride": 1,
+      "fps_mean": 2.75,
+      "fps_sd": 0.06,
+      "latency_ms_mean": 363.21,
+      "latency_ms_sd": 7.37,
+      "run_fps": [
+        2.69,
+        2.77,
+        2.8
+      ],
+      "run_latency_ms": [
+        371.4,
+        361.1,
+        357.12
+      ],
+      "negative_frames_checked": 13,
+      "unauthorized_material_fps_count": 2,
+      "negative_frame_details": [
+        {
+          "image": "bg_neg_train_002.jpg",
+          "pipeline_score": 88.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "bg_neg_train_006.jpg",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
+          "unauthorized_material_flags": [],
+          "all_violations": []
+        },
+        {
+          "image": "bg_neg_train_013.jpg",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
+          "unauthorized_material_flags": [],
+          "all_violations": []
+        },
+        {
+          "image": "bg_neg_train_019.jpg",
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ],
+          "all_violations": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ]
+        },
+        {
+          "image": "bg_neg_train_020.jpg",
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ],
+          "all_violations": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ]
+        },
+        {
+          "image": "bg_neg_train_035.jpg",
+          "pipeline_score": 65.0,
+          "risk_level": "SUSPICIOUS",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FLAG: FINGER SIGNALLING",
+            "SUSPICIOUS_DOWNWARD_SCRUTINY"
+          ]
+        },
+        {
+          "image": "bg_neg_train_037.jpg",
+          "pipeline_score": 84.2,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "bg_neg_train_060.jpg",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
+          "unauthorized_material_flags": [],
+          "all_violations": []
+        },
+        {
+          "image": "bg_neg_train_069.jpg",
+          "pipeline_score": 60.0,
+          "risk_level": "SUSPICIOUS",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "GAZE_AWAY (UP)"
+          ]
+        },
+        {
+          "image": "bg_neg_val_002.jpg",
+          "pipeline_score": 92.9,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "bg_neg_val_006.jpg",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
+          "unauthorized_material_flags": [],
+          "all_violations": []
+        },
+        {
+          "image": "bg_neg_val_010.jpg",
+          "pipeline_score": 96.8,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "bg_neg_val_011.jpg",
+          "pipeline_score": 98.6,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        }
+      ],
+      "track3_discrete_events_logged": 39,
+      "flushed_open_events": 3
+    },
+    "track3_readiness": {
+      "labelled_video_clips_found": 0,
+      "labelled_video_paths": [],
+      "video_eval_status": "READY_PENDING_REAL_STAGED_CLIPS (0 labelled clips uploaded yet)",
+      "validator_smoke_test": {
+        "total_ground_truth": 2,
+        "total_predicted": 2,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "per_class": {
+          "GAZE_DEVIATION": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "PHONE_DETECTED": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "limitation_note": "Small-sample caveat: only 2 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."
+      }
+    },
+    "track4_calibration_verification": {
+      "baseline_weight_unauthorized_notes": 90.0,
+      "proposed_weight_unauthorized_notes": 63.0,
+      "cell_phone_guard_status": "SKIPPED (< 5 evaluable verdicts)",
+      "risk_score_before_calibration": 90.0,
+      "risk_score_after_calibration": 63.0,
+      "risk_score_after_reset": 90.0,
+      "snapshot_count": 2
+    }
+  }
+}
