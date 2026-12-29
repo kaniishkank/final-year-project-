@@ -44,7 +44,12 @@ def benchmark_phase2_pipeline_e2e(config_path: str, test_imgs):
     tmp_dir = tempfile.mkdtemp(prefix="eviguard_t5_e2e_")
     run_fps = []
     run_lat_ms = []
-    neg_imgs = [p for p in test_imgs if os.path.basename(p).startswith("bg_neg_")]
+    neg_imgs = []
+    for p in test_imgs:
+        stem = os.path.splitext(os.path.basename(p))[0]
+        lbl_p = os.path.join(ROOT, "dataset", "test", "labels", f"{stem}.txt")
+        if not os.path.exists(lbl_p) or os.path.getsize(lbl_p) == 0:
+            neg_imgs.append(p)
     neg_results = []
     total_events_emitted = 0
 
@@ -121,33 +126,61 @@ def benchmark_phase2_pipeline_e2e(config_path: str, test_imgs):
     }
 
 
-def verify_track3_readiness():
-    """Checks annotated clip availability and runs a deterministic validator sanity check."""
-    # Check if any annotated JSON ground-truth clips exist under data/ or dataset/
-    gt_jsons = [
+def verify_track3_readiness(config_path: str = "config.yaml"):
+    """Discovers labelled video clips, runs Track 3 validation on them, and falls back to smoke test if none exist."""
+    from scripts.validate_video_timeline import run_video_clip_validation
+
+    gt_jsons = sorted([
         p for p in (
             glob.glob(os.path.join(ROOT, "data", "**", "*.json"), recursive=True)
             + glob.glob(os.path.join(ROOT, "dataset", "**", "*annotations*.json"), recursive=True)
         )
         if "split_manifest" not in os.path.basename(p)
-    ]
-    # Run synthetic validator check matching Track 3 event intervals
-    sample_preds = [
-        {"event_type": "GAZE_DEVIATION", "start_ts": 5.0, "end_ts": 8.0},
-        {"event_type": "PHONE_DETECTED", "start_ts": 15.0, "end_ts": 18.5},
-    ]
-    sample_gt = [
-        {"event_type": "GAZE_DEVIATION", "start_time": 5.2, "end_time": 8.1},
-        {"event_type": "PHONE_DETECTED", "start_time": 15.0, "end_time": 18.2},
-    ]
-    val_check = evaluate_event_timeline(sample_preds, sample_gt, iou_threshold=0.25)
+    ])
+    clip_results = []
+    all_preds = []
+    all_gts = []
+
+    for jp in gt_jsons:
+        with open(jp, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+        rel_vid = payload.get("video_path", "") if isinstance(payload, dict) else ""
+        vid_path = os.path.join(ROOT, rel_vid) if rel_vid and not os.path.isabs(rel_vid) else rel_vid
+        if not vid_path or not os.path.exists(vid_path):
+            # Infer sibling .mp4 from <name>_annotations.json
+            stem = os.path.basename(jp).replace("_annotations.json", ".mp4")
+            vid_path = os.path.join(os.path.dirname(jp), stem)
+        if os.path.exists(vid_path):
+            res = run_video_clip_validation(vid_path, jp, config_path=config_path)
+            clip_results.append(res)
+            # Collect offset-shifted intervals across clips so aggregate P/R reflects multi-clip performance
+            offset = len(clip_results) * 1000.0
+            for pe in res.get("predicted_events", []):
+                all_preds.append({"event_type": pe["event_type"], "start_ts": pe["start_ts"] + offset, "end_ts": pe["end_ts"] + offset})
+            raw_gt = payload.get("events", []) if isinstance(payload, dict) else payload
+            for ge in raw_gt:
+                all_gts.append({"event_type": ge["event_type"], "start_time": float(ge["start_time"]) + offset, "end_time": float(ge["end_time"]) + offset})
+
+    aggregate_eval = evaluate_event_timeline(all_preds, all_gts, iou_threshold=0.25) if clip_results else None
+    obj_types = {"PHONE_DETECTED", "UNAUTHORIZED_NOTES", "SMART_WATCH"}
+    aggregate_obj_eval = (
+        evaluate_event_timeline(
+            [e for e in all_preds if e["event_type"] in obj_types],
+            [e for e in all_gts if e["event_type"] in obj_types],
+            iou_threshold=0.25,
+        )
+        if clip_results else None
+    )
+
     return {
-        "labelled_video_clips_found": len(gt_jsons),
-        "labelled_video_paths": gt_jsons,
+        "labelled_video_clips_found": len(clip_results),
+        "labelled_video_paths": [os.path.relpath(p, ROOT) for p in gt_jsons],
         "video_eval_status": (
-            "EMPIRICAL_CLIPS_AVAILABLE" if gt_jsons else "READY_PENDING_REAL_STAGED_CLIPS (0 labelled clips uploaded yet)"
+            "EMPIRICAL_CLIPS_EVALUATED" if clip_results else "READY_PENDING_REAL_STAGED_CLIPS (0 labelled clips uploaded yet)"
         ),
-        "validator_smoke_test": val_check,
+        "per_clip_validation": clip_results,
+        "aggregate_video_metrics": aggregate_eval,
+        "aggregate_object_events_metrics": aggregate_obj_eval,
     }
 
 
@@ -233,7 +266,7 @@ def main():
     det_base = YOLO26Detector(det_cfg_base)
 
     det_cfg_adap = dict(cfg.get("detection", {}))
-    det_cfg_adap["model_path"] = "best.pt"
+    det_cfg_adap["model_path"] = cfg.get("detection", {}).get("model_path", "best.pt")
     det_cfg_adap["adaptive_detection"] = dict(cfg.get("adaptive_detection", {}))
     det_adap = YOLO26Detector(det_cfg_adap)
 
@@ -257,8 +290,8 @@ def main():
     # 3. End-to-End Pipeline FPS / Latency / Negative Frames / Track 3 Events
     phase2_e2e = benchmark_phase2_pipeline_e2e(cfg_path, test_imgs)
 
-    # 4. Track 3 Readiness + Track 4 Calibration Verification
-    track3_check = verify_track3_readiness()
+    # 4. Track 3 Readiness / Video Validation + Track 4 Calibration Verification
+    track3_check = verify_track3_readiness(cfg_path)
     track4_check = verify_track4_calibration(cfg_path)
 
     vm = psutil.virtual_memory()

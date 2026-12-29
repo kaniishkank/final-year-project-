@@ -16,7 +16,7 @@ detection:
   material_classes:
   - book
   - unauthorized paper/notes
-  model_path: best.pt
+  model_path: models/phase2_yolov8n/weights/best.pt
   person_model_path: yolov8n.pt
   model_type: yolov8
   person_confidence_threshold: 0.28

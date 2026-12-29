@@ -1,50 +1,50 @@
 {
   "dataset_split": "dataset/test",
-  "image_count": 43,
+  "image_count": 45,
   "lighting_comparison": [
     {
       "condition": "normal",
       "baseline_static": {
         "condition": "normal",
-        "images": 43,
-        "tp": 35,
+        "images": 45,
+        "tp": 54,
         "fp": 0,
-        "fn": 3,
+        "fn": 5,
         "precision": 1.0,
-        "recall": 0.9211,
+        "recall": 0.9153,
         "clahe_activation_rate": 0.0
       },
       "adaptive_phase2": {
         "condition": "normal",
-        "images": 43,
-        "tp": 37,
+        "images": 45,
+        "tp": 56,
         "fp": 0,
-        "fn": 1,
+        "fn": 3,
         "precision": 1.0,
-        "recall": 0.9737,
-        "clahe_activation_rate": 0.488
+        "recall": 0.9492,
+        "clahe_activation_rate": 0.756
       }
     },
     {
       "condition": "dim",
       "baseline_static": {
         "condition": "dim",
-        "images": 43,
-        "tp": 34,
+        "images": 45,
+        "tp": 53,
         "fp": 0,
-        "fn": 4,
+        "fn": 6,
         "precision": 1.0,
-        "recall": 0.8947,
+        "recall": 0.8983,
         "clahe_activation_rate": 0.0
       },
       "adaptive_phase2": {
         "condition": "dim",
-        "images": 43,
-        "tp": 37,
+        "images": 45,
+        "tp": 56,
         "fp": 0,
-        "fn": 1,
+        "fn": 3,
         "precision": 1.0,
-        "recall": 0.9737,
+        "recall": 0.9492,
         "clahe_activation_rate": 1.0
       }
     },
@@ -52,46 +52,46 @@
       "condition": "low_contrast",
       "baseline_static": {
         "condition": "low_contrast",
-        "images": 43,
-        "tp": 35,
+        "images": 45,
+        "tp": 54,
         "fp": 0,
-        "fn": 3,
+        "fn": 5,
         "precision": 1.0,
-        "recall": 0.9211,
+        "recall": 0.9153,
         "clahe_activation_rate": 0.0
       },
       "adaptive_phase2": {
         "condition": "low_contrast",
-        "images": 43,
-        "tp": 37,
-        "fp": 0,
-        "fn": 1,
-        "precision": 1.0,
-        "recall": 0.9737,
-        "clahe_activation_rate": 0.977
+        "images": 45,
+        "tp": 55,
+        "fp": 1,
+        "fn": 4,
+        "precision": 0.9821,
+        "recall": 0.9322,
+        "clahe_activation_rate": 1.0
       }
     },
     {
       "condition": "bright_glare",
       "baseline_static": {
         "condition": "bright_glare",
-        "images": 43,
-        "tp": 35,
+        "images": 45,
+        "tp": 54,
         "fp": 0,
-        "fn": 3,
+        "fn": 5,
         "precision": 1.0,
-        "recall": 0.9211,
+        "recall": 0.9153,
         "clahe_activation_rate": 0.0
       },
       "adaptive_phase2": {
         "condition": "bright_glare",
-        "images": 43,
-        "tp": 37,
-        "fp": 0,
-        "fn": 1,
-        "precision": 1.0,
-        "recall": 0.9737,
-        "clahe_activation_rate": 0.698
+        "images": 45,
+        "tp": 56,
+        "fp": 1,
+        "fn": 3,
+        "precision": 0.9825,
+        "recall": 0.9492,
+        "clahe_activation_rate": 0.756
       }
     }
   ],
@@ -101,7 +101,7 @@
       "baseline_static_yolo_non_person": [],
       "adaptive_yolo_non_person": [],
       "adaptive_pipeline_seq": {
-        "pipeline_score": 35.0,
+        "pipeline_score": 43.0,
         "pipeline_violations": [
           "HEAD_TURN (LEFT)"
         ]
@@ -210,7 +210,7 @@
         "lab_ring_delta": 21.8,
         "hsv_v_min": 198
       },
-      "audit_note": "Audit finding: image visibly contains a handheld smartphone despite empty negative label file (annotation error in Phase I bg_neg split)."
+      "audit_note": "Relabelled to class 1 (cell_phone) in v2.0-phase2 after visual audit confirmed smartphone in hand."
     }
   ]
 }

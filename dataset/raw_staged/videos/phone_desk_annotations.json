@@ -1,0 +1,15 @@
+{
+  "video_path": "dataset/raw_staged/videos/phone_desk.mp4",
+  "fps": 50.0,
+  "events": [
+    {
+      "event_type": "PHONE_DETECTED",
+      "start_time": 0.0,
+      "end_time": 13.58,
+      "duration": 13.58,
+      "start_frame": 0,
+      "end_frame": 679,
+      "notes": "woman holding and browsing smartphone at desk"
+    }
+  ]
+}

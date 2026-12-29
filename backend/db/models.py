@@ -252,7 +252,7 @@ class DatabaseManager:
 
     @classmethod
     def get_instance(cls, db_url: str = "sqlite:///data/eviguard.db") -> "DatabaseManager":
-        if cls._instance is None:
+        if cls._instance is None or cls._instance.db_url != db_url:
             cls._instance = cls(db_url)
         return cls._instance
 

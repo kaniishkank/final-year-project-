@@ -1,0 +1,15 @@
+{
+  "video_path": "dataset/raw_staged/videos/book_notes_desk.mp4",
+  "fps": 25.0,
+  "events": [
+    {
+      "event_type": "UNAUTHORIZED_NOTES",
+      "start_time": 0.0,
+      "end_time": 23.48,
+      "duration": 23.48,
+      "start_frame": 0,
+      "end_frame": 587,
+      "notes": "woman reading open handwritten notebook at desk"
+    }
+  ]
+}

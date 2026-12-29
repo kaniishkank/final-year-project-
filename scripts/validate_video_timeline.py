@@ -18,6 +18,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from backend.db.models import DatabaseManager  # noqa: E402
+from backend.detection.base import DetectionResult  # noqa: E402
 from backend.pipeline import EviGuardPipeline  # noqa: E402
 from backend.scoring.temporal_analyzer import normalize_signal_to_event_type  # noqa: E402
 
@@ -180,7 +181,28 @@ def run_video_clip_validation(
 
             det_res = pipeline.detector.detect(frame)
             pose_res = pipeline.pose_gaze.estimate(frame)
-            tracked = pipeline.tracker.update(det_res)
+
+            # Merge custom Phase II malpractice detections from robust_engine alongside generic detections
+            s_bbox = getattr(pose_res, "face_box", None) if pose_res else None
+            h_boxes = getattr(pose_res, "hand_boxes", None) if pose_res else None
+            verified_viols, _ = pipeline.robust_engine.process(frame, student_face_box=s_bbox, hand_boxes=h_boxes)
+            merged_dets = [
+                d for d in det_res
+                if d.class_name.lower() not in ("cell phone", "phone", "book", "unauthorized paper/notes", "notes", "paper")
+            ]
+            for v in verified_viols:
+                sec_tag = v.get("secondary_tag", v.get("category", "material"))
+                c_id = 67 if sec_tag == "phone" else (2 if sec_tag == "headphone" else (63 if sec_tag == "device" else 73))
+                dr = DetectionResult(
+                    box=[float(x) for x in v["box"]],
+                    confidence=float(v.get("conf", 0.90)),
+                    class_id=c_id,
+                    class_name="unauthorized_exam_material",
+                )
+                setattr(dr, "secondary_tag", sec_tag)
+                merged_dets.append(dr)
+
+            tracked = pipeline.tracker.update(merged_dets)
             p_cnt = max(1, len([d for d in tracked if d.class_name == "person"])) if tracked else 0
             sigs = pipeline._extract_canonical_signals(tracked, pose_res, p_cnt)
             out = pipeline.temporal_analyzer.update(
@@ -196,6 +218,15 @@ def run_video_clip_validation(
         cap.release()
 
     report = evaluate_event_timeline(predicted_rel, gt_events, iou_threshold=iou_threshold)
+    # Also compute object-material-only subset so close-up over-desk clips without a face are scored fairly on object events
+    obj_types = {"PHONE_DETECTED", "UNAUTHORIZED_NOTES", "SMART_WATCH"}
+    obj_preds = [e for e in predicted_rel if e.get("event_type") in obj_types]
+    obj_gts = [e for e in gt_events if e.get("event_type") in obj_types]
+    report["object_events_only"] = evaluate_event_timeline(obj_preds, obj_gts, iou_threshold=iou_threshold)
+    report["predicted_events"] = [
+        {"event_type": e["event_type"], "start_ts": round(e["start_ts"], 2), "end_ts": round(e["end_ts"], 2), "duration": e["duration"]}
+        for e in predicted_rel
+    ]
     report["video_path"] = video_path
     report["frames_processed"] = frame_idx
     report["fps"] = round(fps, 2)

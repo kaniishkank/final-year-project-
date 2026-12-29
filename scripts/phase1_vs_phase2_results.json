@@ -1,7 +1,7 @@
 {
-  "evaluation_timestamp": "2026-12-25 11:46:29",
+  "evaluation_timestamp": "2026-12-29 15:47:31",
   "git_branch": "phase2-development",
-  "git_commit_evaluated": "0eeba09",
+  "git_commit_evaluated": "46a2b08",
   "hardware": {
     "platform": "Windows-11-10.0.26300-SP0",
     "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
@@ -102,45 +102,45 @@
         "condition": "normal",
         "baseline_static": {
           "condition": "normal",
-          "images": 43,
-          "tp": 35,
+          "images": 45,
+          "tp": 54,
           "fp": 0,
-          "fn": 3,
+          "fn": 5,
           "precision": 1.0,
-          "recall": 0.9211,
+          "recall": 0.9153,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "normal",
-          "images": 43,
-          "tp": 37,
+          "images": 45,
+          "tp": 56,
           "fp": 0,
-          "fn": 1,
+          "fn": 3,
           "precision": 1.0,
-          "recall": 0.9737,
-          "clahe_activation_rate": 0.488
+          "recall": 0.9492,
+          "clahe_activation_rate": 0.756
         }
       },
       {
         "condition": "dim",
         "baseline_static": {
           "condition": "dim",
-          "images": 43,
-          "tp": 34,
+          "images": 45,
+          "tp": 53,
           "fp": 0,
-          "fn": 4,
+          "fn": 6,
           "precision": 1.0,
-          "recall": 0.8947,
+          "recall": 0.8983,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "dim",
-          "images": 43,
-          "tp": 37,
+          "images": 45,
+          "tp": 56,
           "fp": 0,
-          "fn": 1,
+          "fn": 3,
           "precision": 1.0,
-          "recall": 0.9737,
+          "recall": 0.9492,
           "clahe_activation_rate": 1.0
         }
       },
@@ -148,46 +148,46 @@
         "condition": "low_contrast",
         "baseline_static": {
           "condition": "low_contrast",
-          "images": 43,
-          "tp": 35,
+          "images": 45,
+          "tp": 54,
           "fp": 0,
-          "fn": 3,
+          "fn": 5,
           "precision": 1.0,
-          "recall": 0.9211,
+          "recall": 0.9153,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "low_contrast",
-          "images": 43,
-          "tp": 37,
-          "fp": 0,
-          "fn": 1,
-          "precision": 1.0,
-          "recall": 0.9737,
-          "clahe_activation_rate": 0.977
+          "images": 45,
+          "tp": 55,
+          "fp": 1,
+          "fn": 4,
+          "precision": 0.9821,
+          "recall": 0.9322,
+          "clahe_activation_rate": 1.0
         }
       },
       {
         "condition": "bright_glare",
         "baseline_static": {
           "condition": "bright_glare",
-          "images": 43,
-          "tp": 35,
+          "images": 45,
+          "tp": 54,
           "fp": 0,
-          "fn": 3,
+          "fn": 5,
           "precision": 1.0,
-          "recall": 0.9211,
+          "recall": 0.9153,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "bright_glare",
-          "images": 43,
-          "tp": 37,
-          "fp": 0,
-          "fn": 1,
-          "precision": 1.0,
-          "recall": 0.9737,
-          "clahe_activation_rate": 0.698
+          "images": 45,
+          "tp": 56,
+          "fp": 1,
+          "fn": 3,
+          "precision": 0.9825,
+          "recall": 0.9492,
+          "clahe_activation_rate": 0.756
         }
       }
     ],
@@ -197,7 +197,7 @@
         "baseline_static_yolo_non_person": [],
         "adaptive_yolo_non_person": [],
         "adaptive_pipeline_seq": {
-          "pipeline_score": 35.0,
+          "pipeline_score": 43.0,
           "pipeline_violations": [
             "HEAD_TURN (LEFT)"
           ]
@@ -306,131 +306,44 @@
           "lab_ring_delta": 21.8,
           "hsv_v_min": 198
         },
-        "audit_note": "Audit finding: image visibly contains a handheld smartphone despite empty negative label file (annotation error in Phase I bg_neg split)."
+        "audit_note": "Relabelled to class 1 (cell_phone) in v2.0-phase2 after visual audit confirmed smartphone in hand."
       }
     ],
     "pipeline_end_to_end_benchmark": {
       "runs": 3,
-      "frames_per_run": 43,
-      "total_duration_s": 46.85,
+      "frames_per_run": 45,
+      "total_duration_s": 35.88,
       "resolution": "640x480",
       "sampling_stride": 1,
-      "fps_mean": 2.75,
-      "fps_sd": 0.06,
-      "latency_ms_mean": 363.21,
-      "latency_ms_sd": 7.37,
+      "fps_mean": 3.8,
+      "fps_sd": 0.43,
+      "latency_ms_mean": 265.77,
+      "latency_ms_sd": 31.44,
       "run_fps": [
-        2.69,
-        2.77,
-        2.8
+        3.92,
+        4.15,
+        3.32
       ],
       "run_latency_ms": [
-        371.4,
-        361.1,
-        357.12
+        255.0,
+        241.13,
+        301.19
       ],
-      "negative_frames_checked": 13,
-      "unauthorized_material_fps_count": 2,
+      "negative_frames_checked": 9,
+      "unauthorized_material_fps_count": 0,
       "negative_frame_details": [
         {
-          "image": "bg_neg_train_002.jpg",
-          "pipeline_score": 88.0,
-          "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
-        },
-        {
-          "image": "bg_neg_train_006.jpg",
-          "pipeline_score": 0.0,
-          "risk_level": "NORMAL",
-          "unauthorized_material_flags": [],
-          "all_violations": []
-        },
-        {
-          "image": "bg_neg_train_013.jpg",
-          "pipeline_score": 0.0,
-          "risk_level": "NORMAL",
-          "unauthorized_material_flags": [],
-          "all_violations": []
-        },
-        {
-          "image": "bg_neg_train_019.jpg",
+          "image": "bg_neg_val_001.jpg",
           "pipeline_score": 100.0,
           "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [
-            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
-          ],
+          "unauthorized_material_flags": [],
           "all_violations": [
-            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+            "FACE_ABSENT"
           ]
         },
         {
-          "image": "bg_neg_train_020.jpg",
+          "image": "bg_neg_val_008.jpg",
           "pipeline_score": 100.0,
-          "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [
-            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
-          ],
-          "all_violations": [
-            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
-          ]
-        },
-        {
-          "image": "bg_neg_train_035.jpg",
-          "pipeline_score": 65.0,
-          "risk_level": "SUSPICIOUS",
-          "unauthorized_material_flags": [],
-          "all_violations": [
-            "FLAG: FINGER SIGNALLING",
-            "SUSPICIOUS_DOWNWARD_SCRUTINY"
-          ]
-        },
-        {
-          "image": "bg_neg_train_037.jpg",
-          "pipeline_score": 84.2,
-          "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
-        },
-        {
-          "image": "bg_neg_train_060.jpg",
-          "pipeline_score": 0.0,
-          "risk_level": "NORMAL",
-          "unauthorized_material_flags": [],
-          "all_violations": []
-        },
-        {
-          "image": "bg_neg_train_069.jpg",
-          "pipeline_score": 60.0,
-          "risk_level": "SUSPICIOUS",
-          "unauthorized_material_flags": [],
-          "all_violations": [
-            "GAZE_AWAY (UP)"
-          ]
-        },
-        {
-          "image": "bg_neg_val_002.jpg",
-          "pipeline_score": 92.9,
-          "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
-        },
-        {
-          "image": "bg_neg_val_006.jpg",
-          "pipeline_score": 0.0,
-          "risk_level": "NORMAL",
-          "unauthorized_material_flags": [],
-          "all_violations": []
-        },
-        {
-          "image": "bg_neg_val_010.jpg",
-          "pipeline_score": 96.8,
           "risk_level": "CRITICAL",
           "unauthorized_material_flags": [],
           "all_violations": [
@@ -439,7 +352,61 @@
         },
         {
           "image": "bg_neg_val_011.jpg",
-          "pipeline_score": 98.6,
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "bg_neg_val_014.jpg",
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "chuttersnap-o7uFiOLpSL0-unsplash.jpg",
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "luis-cortes-jbK3ArnfGM0-unsplash.jpg",
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "michael-podger-DGNa4OkDnBM-unsplash.jpg",
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "train_sample_030.jpg",
+          "pipeline_score": 100.0,
+          "risk_level": "CRITICAL",
+          "unauthorized_material_flags": [],
+          "all_violations": [
+            "FACE_ABSENT"
+          ]
+        },
+        {
+          "image": "val_sample_027.jpg",
+          "pipeline_score": 100.0,
           "risk_level": "CRITICAL",
           "unauthorized_material_flags": [],
           "all_violations": [
@@ -447,38 +414,422 @@
           ]
         }
       ],
-      "track3_discrete_events_logged": 39,
+      "track3_discrete_events_logged": 21,
       "flushed_open_events": 3
     },
     "track3_readiness": {
-      "labelled_video_clips_found": 0,
-      "labelled_video_paths": [],
-      "video_eval_status": "READY_PENDING_REAL_STAGED_CLIPS (0 labelled clips uploaded yet)",
-      "validator_smoke_test": {
-        "total_ground_truth": 2,
-        "total_predicted": 2,
-        "tp": 2,
-        "fp": 0,
-        "fn": 0,
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
-        "per_class": {
-          "GAZE_DEVIATION": {
+      "labelled_video_clips_found": 3,
+      "labelled_video_paths": [
+        "dataset\\raw_staged\\videos\\book_notes_desk_annotations.json",
+        "dataset\\raw_staged\\videos\\clean_distractor_desk_annotations.json",
+        "dataset\\raw_staged\\videos\\phone_desk_annotations.json"
+      ],
+      "video_eval_status": "EMPIRICAL_CLIPS_EVALUATED",
+      "per_clip_validation": [
+        {
+          "total_ground_truth": 1,
+          "total_predicted": 11,
+          "tp": 1,
+          "fp": 10,
+          "fn": 0,
+          "precision": 0.0909,
+          "recall": 1.0,
+          "f1": 0.1667,
+          "per_class": {
+            "FACE_ABSENT": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            },
+            "HAND_SIGNALLING": {
+              "tp": 0,
+              "fp": 4,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            },
+            "UNAUTHORIZED_NOTES": {
+              "tp": 1,
+              "fp": 5,
+              "fn": 0,
+              "precision": 0.1667,
+              "recall": 1.0,
+              "f1": 0.2857
+            }
+          },
+          "limitation_note": "Small-sample caveat: only 1 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates.",
+          "object_events_only": {
+            "total_ground_truth": 1,
+            "total_predicted": 6,
             "tp": 1,
-            "fp": 0,
+            "fp": 5,
             "fn": 0,
-            "precision": 1.0,
+            "precision": 0.1667,
             "recall": 1.0,
-            "f1": 1.0
+            "f1": 0.2857,
+            "per_class": {
+              "UNAUTHORIZED_NOTES": {
+                "tp": 1,
+                "fp": 5,
+                "fn": 0,
+                "precision": 0.1667,
+                "recall": 1.0,
+                "f1": 0.2857
+              }
+            },
+            "limitation_note": "Small-sample caveat: only 1 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."
+          },
+          "predicted_events": [
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 0.08,
+              "end_ts": 0.96,
+              "duration": 0.88
+            },
+            {
+              "event_type": "HAND_SIGNALLING",
+              "start_ts": 0.08,
+              "end_ts": 1.16,
+              "duration": 1.08
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 2.4,
+              "end_ts": 2.4,
+              "duration": 0.0
+            },
+            {
+              "event_type": "HAND_SIGNALLING",
+              "start_ts": 2.4,
+              "end_ts": 2.44,
+              "duration": 0.04
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 4.84,
+              "end_ts": 6.64,
+              "duration": 1.8
+            },
+            {
+              "event_type": "HAND_SIGNALLING",
+              "start_ts": 5.36,
+              "end_ts": 6.92,
+              "duration": 1.56
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 9.84,
+              "end_ts": 18.4,
+              "duration": 8.56
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 20.96,
+              "end_ts": 20.96,
+              "duration": 0.0
+            },
+            {
+              "event_type": "FACE_ABSENT",
+              "start_ts": 0.52,
+              "end_ts": 23.44,
+              "duration": 22.92
+            },
+            {
+              "event_type": "HAND_SIGNALLING",
+              "start_ts": 9.92,
+              "end_ts": 23.44,
+              "duration": 13.52
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 22.0,
+              "end_ts": 23.44,
+              "duration": 1.44
+            }
+          ],
+          "video_path": "C:\\Users\\Kaushikan\\Desktop\\final year projecct\\dataset/raw_staged/videos/book_notes_desk.mp4",
+          "frames_processed": 587,
+          "fps": 25.0
+        },
+        {
+          "total_ground_truth": 0,
+          "total_predicted": 6,
+          "tp": 0,
+          "fp": 6,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "per_class": {
+            "FACE_ABSENT": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            },
+            "HAND_SIGNALLING": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            },
+            "UNAUTHORIZED_NOTES": {
+              "tp": 0,
+              "fp": 4,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            }
+          },
+          "limitation_note": "Small-sample caveat: only 0 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates.",
+          "object_events_only": {
+            "total_ground_truth": 0,
+            "total_predicted": 4,
+            "tp": 0,
+            "fp": 4,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "per_class": {
+              "UNAUTHORIZED_NOTES": {
+                "tp": 0,
+                "fp": 4,
+                "fn": 0,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0
+              }
+            },
+            "limitation_note": "Small-sample caveat: only 0 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."
+          },
+          "predicted_events": [
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 10.32,
+              "end_ts": 10.32,
+              "duration": 0.0
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 12.24,
+              "end_ts": 12.24,
+              "duration": 0.0
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 14.52,
+              "end_ts": 14.56,
+              "duration": 0.04
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 19.16,
+              "end_ts": 19.36,
+              "duration": 0.2
+            },
+            {
+              "event_type": "FACE_ABSENT",
+              "start_ts": 0.52,
+              "end_ts": 21.6,
+              "duration": 21.08
+            },
+            {
+              "event_type": "HAND_SIGNALLING",
+              "start_ts": 0.64,
+              "end_ts": 21.6,
+              "duration": 20.96
+            }
+          ],
+          "video_path": "C:\\Users\\Kaushikan\\Desktop\\final year projecct\\dataset/raw_staged/videos/clean_distractor_desk.mp4",
+          "frames_processed": 541,
+          "fps": 25.0
+        },
+        {
+          "total_ground_truth": 1,
+          "total_predicted": 3,
+          "tp": 0,
+          "fp": 3,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "per_class": {
+            "GAZE_DEVIATION": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            },
+            "HAND_SIGNALLING": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            },
+            "PHONE_DETECTED": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            },
+            "UNAUTHORIZED_NOTES": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0
+            }
+          },
+          "limitation_note": "Small-sample caveat: only 1 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates.",
+          "object_events_only": {
+            "total_ground_truth": 1,
+            "total_predicted": 1,
+            "tp": 0,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "per_class": {
+              "PHONE_DETECTED": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 1,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "UNAUTHORIZED_NOTES": {
+                "tp": 0,
+                "fp": 1,
+                "fn": 0,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1": 0.0
+              }
+            },
+            "limitation_note": "Small-sample caveat: only 1 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."
+          },
+          "predicted_events": [
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 0.02,
+              "end_ts": 10.6,
+              "duration": 10.58
+            },
+            {
+              "event_type": "HAND_SIGNALLING",
+              "start_ts": 0.0,
+              "end_ts": 13.56,
+              "duration": 13.56
+            },
+            {
+              "event_type": "GAZE_DEVIATION",
+              "start_ts": 0.1,
+              "end_ts": 13.56,
+              "duration": 13.46
+            }
+          ],
+          "video_path": "C:\\Users\\Kaushikan\\Desktop\\final year projecct\\dataset/raw_staged/videos/phone_desk.mp4",
+          "frames_processed": 679,
+          "fps": 50.0
+        }
+      ],
+      "aggregate_video_metrics": {
+        "total_ground_truth": 2,
+        "total_predicted": 20,
+        "tp": 1,
+        "fp": 19,
+        "fn": 1,
+        "precision": 0.05,
+        "recall": 0.5,
+        "f1": 0.0909,
+        "per_class": {
+          "FACE_ABSENT": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "GAZE_DEVIATION": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "HAND_SIGNALLING": {
+            "tp": 0,
+            "fp": 6,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
           },
           "PHONE_DETECTED": {
-            "tp": 1,
+            "tp": 0,
             "fp": 0,
+            "fn": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "UNAUTHORIZED_NOTES": {
+            "tp": 1,
+            "fp": 10,
             "fn": 0,
-            "precision": 1.0,
+            "precision": 0.0909,
             "recall": 1.0,
-            "f1": 1.0
+            "f1": 0.1667
+          }
+        },
+        "limitation_note": "Small-sample caveat: only 2 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."
+      },
+      "aggregate_object_events_metrics": {
+        "total_ground_truth": 2,
+        "total_predicted": 11,
+        "tp": 1,
+        "fp": 10,
+        "fn": 1,
+        "precision": 0.0909,
+        "recall": 0.5,
+        "f1": 0.1538,
+        "per_class": {
+          "PHONE_DETECTED": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "UNAUTHORIZED_NOTES": {
+            "tp": 1,
+            "fp": 10,
+            "fn": 0,
+            "precision": 0.0909,
+            "recall": 1.0,
+            "f1": 0.1667
           }
         },
         "limitation_note": "Small-sample caveat: only 2 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."

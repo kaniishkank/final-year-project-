@@ -127,9 +127,27 @@ def eval_detector_on_split(detector: YOLO26Detector, img_paths, lbl_dir: str, co
     }
 
 
+def _find_dataset_image(fname: str) -> str:
+    for split in ("test", "val", "train"):
+        cand = os.path.join(ROOT, "dataset", split, "images", fname)
+        if os.path.exists(cand):
+            return cand
+    return ""
+
+
 def check_phase1_fp_examples(det_baseline: YOLO26Detector, det_adaptive: YOLO26Detector, config_path: str):
     target_names = ["bg_neg_train_019.jpg", "bg_neg_train_020.jpg", "bg_neg_train_035.jpg"]
-    neg_paths = sorted(glob.glob(os.path.join(ROOT, "dataset", "test", "images", "bg_neg_*.*")))
+    # Collect all negative/empty-label images in dataset/test PLUS the 3 audit images
+    neg_paths = []
+    for p in sorted(glob.glob(os.path.join(ROOT, "dataset", "test", "images", "*.*"))):
+        stem = os.path.splitext(os.path.basename(p))[0]
+        lbl_p = os.path.join(ROOT, "dataset", "test", "labels", f"{stem}.txt")
+        if not os.path.exists(lbl_p) or os.path.getsize(lbl_p) == 0:
+            neg_paths.append(p)
+    for tn in target_names:
+        found = _find_dataset_image(tn)
+        if found and found not in neg_paths:
+            neg_paths.append(found)
     tmp_dir = tempfile.mkdtemp(prefix="eviguard_t2_cmp_")
 
     try:
@@ -157,8 +175,8 @@ def check_phase1_fp_examples(det_baseline: YOLO26Detector, det_adaptive: YOLO26D
 
     examples_report = []
     for fname in target_names:
-        fpath = os.path.join(ROOT, "dataset", "test", "images", fname)
-        if not os.path.exists(fpath):
+        fpath = _find_dataset_image(fname)
+        if not fpath:
             continue
         img = cv2.imread(fpath)
         base_raw = [
@@ -173,7 +191,7 @@ def check_phase1_fp_examples(det_baseline: YOLO26Detector, det_adaptive: YOLO26D
         ]
         note = ""
         if fname == "bg_neg_train_035.jpg":
-            note = "Audit finding: image visibly contains a handheld smartphone despite empty negative label file (annotation error in Phase I bg_neg split)."
+            note = "Relabelled to class 1 (cell_phone) in v2.0-phase2 after visual audit confirmed smartphone in hand."
         elif fname in ("bg_neg_train_019.jpg", "bg_neg_train_020.jpg"):
             note = "Phase I baseline pipeline flagged 95.0 CRITICAL via stale carryover; Phase II adaptive pipeline eliminated unauthorized_material FP."
         examples_report.append({
@@ -197,7 +215,7 @@ def main():
     det_base = YOLO26Detector(det_cfg_base)
 
     det_cfg_adap = dict(cfg.get("detection", {}))
-    det_cfg_adap["model_path"] = "best.pt"
+    det_cfg_adap["model_path"] = cfg.get("detection", {}).get("model_path", "best.pt")
     det_cfg_adap["adaptive_detection"] = dict(cfg.get("adaptive_detection", {}))
     det_adap = YOLO26Detector(det_cfg_adap)
 
