@@ -137,6 +137,7 @@ class RiskEngine:
         person_count: int,
         student_id: int = 1,
         repeat_context: Optional[Dict[str, Any]] = None,
+        track_candidate_presence: bool = True,
     ) -> RiskAssessment:
         """Evaluates proctoring signals against the threat scoring rubric."""
         active_violations: List[str] = []
@@ -222,7 +223,9 @@ class RiskEngine:
             is_critical_direct_trigger = True
 
         # 5. Candidate Absence (>15 frames -> CRITICAL)
-        if pose_gaze.is_absent or (person_count == 0 and not pose_gaze.face_detected):
+        if track_candidate_presence and (
+            pose_gaze.is_absent or (person_count == 0 and not pose_gaze.face_detected)
+        ):
             active_violations.append("FACE_ABSENT")
             factors["face_absent"] = self.w_face_absent
             if getattr(pose_gaze, "absence_frames", 0) >= 15:

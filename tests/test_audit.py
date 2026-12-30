@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 import cv2
 from backend.detection.base import DetectionResult
-from backend.detection.yolo26_detector import YOLO26Detector
+from backend.detection.yolo26_detector import YOLOv8Detector
 from backend.tracking.tracker import PersonTracker
 from backend.pose.pose_gaze import PoseGazeEstimator, PoseGazeResult, HandSignallingDetector
 from backend.scoring.risk_engine import RiskEngine
@@ -23,7 +23,7 @@ from backend.pipeline import EviGuardPipeline
 
 def test_phone_heuristic_and_area_filtering():
     """Verify that small cylindrical objects (pens, inhalers, lip balm) are rejected while valid smartphones are detected."""
-    detector = YOLO26Detector({
+    detector = YOLOv8Detector({
         "phone_confidence_threshold": 0.55,
         "person_confidence_threshold": 0.50,
         "phone_min_area": 2800.0,
@@ -52,7 +52,7 @@ def test_phone_heuristic_and_area_filtering():
 
 def test_white_paper_sheet_heuristic_detector():
     """Verify that a high-contrast rectangular white paper sheet with text notes is flagged as unauthorized paper/notes."""
-    detector = YOLO26Detector({"enable_paper_heuristic": True})
+    detector = YOLOv8Detector({"enable_paper_heuristic": True})
 
     # Create synthetic frame with a dark background and a white rectangular paper sheet with notes (80x110 px, in workspace)
     frame = np.full((480, 640, 3), 40, dtype=np.uint8)
@@ -68,7 +68,7 @@ def test_white_paper_sheet_heuristic_detector():
 
 def test_plain_white_background_wall_rejected():
     """Verify that a plain white wall or background touching frame edges is rejected."""
-    detector = YOLO26Detector({"enable_paper_heuristic": True})
+    detector = YOLOv8Detector({"enable_paper_heuristic": True})
 
     # Create a frame with a large plain white background wall touching frame border
     frame = np.full((480, 640, 3), 230, dtype=np.uint8)
@@ -83,7 +83,7 @@ def test_plain_white_background_wall_rejected():
 
 def test_small_exam_chit_in_workspace_detected():
     """Verify that a small exam chit with writing in student workspace is detected."""
-    detector = YOLO26Detector({"enable_paper_heuristic": True})
+    detector = YOLOv8Detector({"enable_paper_heuristic": True})
 
     # Dark room frame with student
     frame = np.full((480, 640, 3), 45, dtype=np.uint8)

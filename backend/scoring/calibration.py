@@ -6,9 +6,12 @@ calibration snapshots, and safely hot-reloads calibrated weights into config.yam
 """
 
 import copy
+import logging
 import os
 from typing import Dict, Any, Optional, Tuple
 import yaml
+
+logger = logging.getLogger("EviGuard.Calibration")
 
 
 CANONICAL_WEIGHT_KEYS = (
@@ -268,13 +271,19 @@ class VerdictCalibrator:
 
     @staticmethod
     def _load_yaml(config_path: str) -> Dict[str, Any]:
-        if config_path and os.path.exists(config_path):
-            try:
-                with open(config_path, "r", encoding="utf-8") as f:
-                    return yaml.safe_load(f) or {}
-            except Exception:
-                pass
-        return {}
+        if not config_path:
+            raise ValueError("A configuration path is required for calibration.")
+        if not os.path.isfile(config_path):
+            raise FileNotFoundError(f"Calibration configuration file does not exist: {config_path}")
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                data = yaml.safe_load(f)
+        except (OSError, yaml.YAMLError) as exc:
+            logger.exception("Failed to read calibration configuration from %s", config_path)
+            raise ValueError(f"Invalid or unreadable calibration configuration: {config_path}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"Calibration configuration must contain a YAML mapping: {config_path}")
+        return data
 
     @staticmethod
     def _save_yaml(config_path: str, data: Dict[str, Any]):

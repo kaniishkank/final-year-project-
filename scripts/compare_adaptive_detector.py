@@ -23,7 +23,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from backend.db.models import DatabaseManager  # noqa: E402
-from backend.detection.yolo26_detector import YOLO26Detector  # noqa: E402
+from backend.detection.yolo26_detector import YOLOv8Detector  # noqa: E402
 from backend.pipeline import EviGuardPipeline  # noqa: E402
 
 CLASS_MAP_CUSTOM_TO_EVAL = {
@@ -74,7 +74,7 @@ def apply_lighting_transform(img: np.ndarray, mode: str) -> np.ndarray:
     return img
 
 
-def eval_detector_on_split(detector: YOLO26Detector, img_paths, lbl_dir: str, condition: str):
+def eval_detector_on_split(detector: YOLOv8Detector, img_paths, lbl_dir: str, condition: str):
     tp = fp = fn = 0
     clahe_active = 0
     for ip in img_paths:
@@ -135,7 +135,7 @@ def _find_dataset_image(fname: str) -> str:
     return ""
 
 
-def check_phase1_fp_examples(det_baseline: YOLO26Detector, det_adaptive: YOLO26Detector, config_path: str):
+def check_phase1_fp_examples(det_baseline: YOLOv8Detector, det_adaptive: YOLOv8Detector, config_path: str):
     target_names = ["bg_neg_train_019.jpg", "bg_neg_train_020.jpg", "bg_neg_train_035.jpg"]
     # Collect all negative/empty-label images in dataset/test PLUS the 3 audit images
     neg_paths = []
@@ -193,7 +193,10 @@ def check_phase1_fp_examples(det_baseline: YOLO26Detector, det_adaptive: YOLO26D
         if fname == "bg_neg_train_035.jpg":
             note = "Relabelled to class 1 (cell_phone) in v2.0-phase2 after visual audit confirmed smartphone in hand."
         elif fname in ("bg_neg_train_019.jpg", "bg_neg_train_020.jpg"):
-            note = "Phase I baseline pipeline flagged 95.0 CRITICAL via stale carryover; Phase II adaptive pipeline eliminated unauthorized_material FP."
+            note = (
+                "The archived Phase I score is stale carryover. The current Phase II static sequence "
+                "triggered an unauthorized-material alert; generic COCO output is not a Phase I reproduction."
+            )
         examples_report.append({
             "image": fname,
             "baseline_static_yolo_non_person": base_raw,
@@ -210,25 +213,27 @@ def main():
         cfg = yaml.safe_load(f)
 
     det_cfg_base = dict(cfg.get("detection", {}))
-    det_cfg_base["model_path"] = "best.pt"
+    det_cfg_base["model_path"] = "yolov8n.pt"
     det_cfg_base["adaptive_detection"] = {"enabled": False, "occlusion_aware_nms": False}
-    det_base = YOLO26Detector(det_cfg_base)
+    det_base = YOLOv8Detector(det_cfg_base)
 
     det_cfg_adap = dict(cfg.get("detection", {}))
     det_cfg_adap["model_path"] = cfg.get("detection", {}).get("model_path", "best.pt")
     det_cfg_adap["adaptive_detection"] = dict(cfg.get("adaptive_detection", {}))
-    det_adap = YOLO26Detector(det_cfg_adap)
+    det_adap = YOLOv8Detector(det_cfg_adap)
 
-    # Also test COCO model path specifically on FP example images (bg_neg_train_035.jpg used yolov8n.pt)
+    # Keep a generic YOLOv8n reference available for the same false-positive examples.
     coco_cfg_base = dict(cfg.get("detection", {}))
     coco_cfg_base["model_path"] = "yolov8n.pt"
     coco_cfg_base["adaptive_detection"] = {"enabled": False, "occlusion_aware_nms": False}
-    coco_base = YOLO26Detector(coco_cfg_base)
+    coco_base = YOLOv8Detector(coco_cfg_base)
 
     coco_cfg_adap = dict(cfg.get("detection", {}))
-    coco_cfg_adap["model_path"] = "yolov8n.pt"
+    coco_cfg_adap["model_path"] = cfg.get("detection", {}).get(
+        "model_path", "models/phase2_yolov8n/weights/best.pt"
+    )
     coco_cfg_adap["adaptive_detection"] = dict(cfg.get("adaptive_detection", {}))
-    coco_adap = YOLO26Detector(coco_cfg_adap)
+    coco_adap = YOLOv8Detector(coco_cfg_adap)
 
     test_imgs = sorted(glob.glob(os.path.join(ROOT, "dataset", "test", "images", "*.*")))
     lbl_dir = os.path.join(ROOT, "dataset", "test", "labels")
@@ -245,6 +250,10 @@ def main():
 
     report = {
         "dataset_split": "dataset/test",
+        "reference_note": (
+            "The original Phase I best.pt checkpoint is unavailable in this checkout; "
+            "baseline_static is the generic YOLOv8n reference, not a Phase I reproduction."
+        ),
         "image_count": len(test_imgs),
         "lighting_comparison": lighting_results,
         "phase1_fp_examples_comparison": fp_comparison,

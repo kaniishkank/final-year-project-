@@ -1,0 +1,25 @@
+{
+  "status": "NOT_RUN_INSUFFICIENT_REAL_HOLDOUT_DATA",
+  "generated_at": "2026-12-30 12:56:33",
+  "input_file": "scripts\\calibration_verdict_holdout.json",
+  "reason": "No separate, labelled held-out proctor verdict dataset exists in the repository.",
+  "required_input": {
+    "top_level_keys": [
+      "calibration",
+      "holdout"
+    ],
+    "record_fields": [
+      "violation_type",
+      "verdict",
+      "risk_score"
+    ],
+    "allowed_verdicts": [
+      "CONFIRMED",
+      "DISMISSED",
+      "FALSE_POSITIVE",
+      "PENDING"
+    ],
+    "minimum": "At least 5 evaluable calibration verdicts per violation type; hold-out must be independent."
+  },
+  "metrics": null
+}

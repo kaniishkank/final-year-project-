@@ -1,67 +1,107 @@
+import csv
+import json
 import os
-import glob
 import shutil
+from pathlib import Path
 import torch
 from ultralytics import YOLO
+import yaml
+
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA_YAML = os.path.join(ROOT, "dataset", "data.yaml")
+MANIFEST_PATH = os.path.join(ROOT, "dataset", "split_manifest_v2.json")
+PHASE2_PROJECT = os.path.join(ROOT, "runs")
+PHASE2_RUN_NAME = "phase2_yolov8n"
+TRAINED_WEIGHTS = os.path.join(PHASE2_PROJECT, PHASE2_RUN_NAME, "weights", "best.pt")
+LAST_WEIGHTS = os.path.join(PHASE2_PROJECT, PHASE2_RUN_NAME, "weights", "last.pt")
+RUN_RESULTS = os.path.join(PHASE2_PROJECT, PHASE2_RUN_NAME, "results.csv")
+PHASE2_WEIGHTS = os.path.join(ROOT, "models", "phase2_yolov8n", "weights", "best.pt")
+EPOCHS = 40
+IMAGE_SIZE = 416
+BATCH_SIZE = 32
+CACHE_IMAGES = False
+
 
 def main():
-    # Detect compute device
+    if not os.path.isfile(DATA_YAML):
+        raise FileNotFoundError(f"Phase II dataset YAML is missing: {DATA_YAML}")
+    if not os.path.isfile(MANIFEST_PATH):
+        raise FileNotFoundError(f"Versioned Phase II dataset manifest is missing: {MANIFEST_PATH}")
+
+    with open(MANIFEST_PATH, "r", encoding="utf-8") as manifest_file:
+        manifest = json.load(manifest_file)
+    with open(DATA_YAML, "r", encoding="utf-8") as yaml_file:
+        dataset_cfg = yaml.safe_load(yaml_file)
+    if manifest.get("dataset_version") != "v2.0-phase2":
+        raise ValueError(f"Unexpected dataset version: {manifest.get('dataset_version')}")
+    if dataset_cfg.get("names") != manifest.get("classes"):
+        raise ValueError("Dataset YAML classes do not match split_manifest_v2.json.")
+    for split_name in ("train", "val", "test"):
+        split_cfg = manifest["splits"][split_name]
+        image_dir = Path(ROOT) / "dataset" / split_name / "images"
+        actual_files = {path.name for path in image_dir.iterdir() if path.is_file()}
+        expected_files = set(split_cfg["files"])
+        if actual_files != expected_files:
+            raise ValueError(
+                f"Dataset split '{split_name}' differs from split_manifest_v2.json: "
+                f"{len(actual_files)} present, {len(expected_files)} expected."
+            )
+
     device = 0 if torch.cuda.is_available() else "cpu"
+    completed_epochs = 0
+    if os.path.isfile(LAST_WEIGHTS) and os.path.isfile(RUN_RESULTS):
+        with open(RUN_RESULTS, "r", encoding="utf-8", newline="") as result_file:
+            completed_epochs = sum(1 for _ in csv.DictReader(result_file))
+    resume_training = 0 < completed_epochs < EPOCHS
+    start_weights = LAST_WEIGHTS if resume_training else "yolov8n.pt"
+
     print(f"[EviGuard Engine] Training initialized on device: {device}")
-
-    data_yaml = os.path.abspath("dataset/data.yaml")
-    if not os.path.exists(data_yaml):
-        yaml_files = glob.glob("dataset/**/data.yaml", recursive=True)
-        data_yaml = yaml_files[0] if yaml_files else "dataset/data.yaml"
-
-    # Load YOLOv8 Small for GPU, Nano for CPU
-    base_weights = "yolov8s.pt" if torch.cuda.is_available() else "yolov8n.pt"
-    print(f"[EviGuard Engine] Base weights loaded: {base_weights}")
-    model = YOLO(base_weights)
-
-    # Calibrated training loop for convergence & small-object recall
-    epochs = 30 if device == "cpu" else 120
-    imgsz = 416 if device == "cpu" else 640
-    workers = 0 if device == "cpu" else 8
-    patience = 12 if device == "cpu" else 25
+    print(
+        f"[EviGuard Engine] Weights: {start_weights}; epochs: {EPOCHS}; "
+        f"image size: {IMAGE_SIZE}; batch: {BATCH_SIZE}; cache: {CACHE_IMAGES}; "
+        f"resume: {resume_training}"
+    )
+    model = YOLO(start_weights)
 
     results = model.train(
-        data=data_yaml,
-        epochs=epochs,
-        imgsz=imgsz,
-        batch=8 if device == "cpu" else 16,
+        data=DATA_YAML,
+        epochs=EPOCHS,
+        imgsz=IMAGE_SIZE,
+        batch=BATCH_SIZE,
+        cache=CACHE_IMAGES,
         device=device,
+        workers=8,
         optimizer="AdamW",
-        lr0=0.003,
+        lr0=0.001429,
         lrf=0.01,
-        patience=patience,
-        seed=42,
+        patience=100,
+        seed=0,
         deterministic=True,
-        augment=True,
+        augment=False,
         mosaic=1.0,
-        mixup=0.15,
-        copy_paste=0.1,
-        close_mosaic=10 if device == "cpu" else 15,
-        project="eviguard_checkpoints",
-        name="yolov8_clean_split",
+        mixup=0.0,
+        copy_paste=0.0,
+        close_mosaic=10,
+        project=PHASE2_PROJECT,
+        name=PHASE2_RUN_NAME,
+        resume=resume_training,
         save=True,
         verbose=True,
-        exist_ok=True,
-        workers=workers
+        exist_ok=False,
     )
 
-    # Copy final best weights to project root and backend/weights
-    save_dir = getattr(results, "save_dir", None)
-    best_path = os.path.join(str(save_dir), "weights", "best.pt") if save_dir else os.path.join("runs", "detect", "eviguard_checkpoints", "yolov8_clean_split", "weights", "best.pt")
-    if not os.path.exists(best_path):
-        best_path = os.path.join("eviguard_checkpoints", "yolov8_clean_split", "weights", "best.pt")
-    if os.path.exists(best_path):
-        shutil.copy(best_path, "best.pt")
-        os.makedirs("backend/weights", exist_ok=True)
-        shutil.copy(best_path, "backend/weights/best.pt")
-        print(f"\n>>> Deep-trained weights '{best_path}' successfully placed in root and backend/weights/best.pt! <<<")
-    else:
-        print(f"\nWarning: Expected checkpoint not found at {best_path}")
+    if not os.path.isfile(TRAINED_WEIGHTS):
+        raise FileNotFoundError(
+            f"YOLOv8n training completed without producing a best checkpoint: {TRAINED_WEIGHTS}"
+        )
+    os.makedirs(os.path.dirname(PHASE2_WEIGHTS), exist_ok=True)
+    shutil.copy2(TRAINED_WEIGHTS, PHASE2_WEIGHTS)
+    trained_results = os.path.join(os.path.dirname(os.path.dirname(TRAINED_WEIGHTS)), "results.csv")
+    if os.path.isfile(trained_results):
+        shutil.copy2(trained_results, os.path.join(ROOT, "models", "phase2_yolov8n", "results.csv"))
+    print(f"[EviGuard Engine] Phase II checkpoint saved: {PHASE2_WEIGHTS}")
+    print(f"[EviGuard Engine] Training results: {getattr(results, 'save_dir', PHASE2_PROJECT)}")
 
 if __name__ == "__main__":
     main()

@@ -1035,8 +1035,10 @@ all_sessions = db_manager.get_all_sessions()
 session_ids = [s["session_id"] for s in all_sessions]
 
 if not session_ids:
+    # Development/demo-only bootstrap; production use must register a real candidate session.
     init_session_id = f"SESSION_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     db_manager.create_session(init_session_id, "CAND-001", "Live Candidate", "Real-Time AI Proctoring Assessment")
+    st.warning("Development/demo-only candidate session created (CAND-001). Register a real candidate before production use.")
     st.session_state.active_session_id = init_session_id
     all_sessions = db_manager.get_all_sessions()
     session_ids = [s["session_id"] for s in all_sessions]

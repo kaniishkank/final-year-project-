@@ -38,7 +38,7 @@ except ImportError:
     _HAS_PSUTIL = False
 
 from backend.detection.base import DetectionResult
-from backend.detection.yolo26_detector import YOLO26Detector
+from backend.detection.yolo26_detector import YOLOv8Detector
 from backend.pose.pose_gaze import PoseGazeEstimator
 from backend.tracking.tracker import CustomTracker
 from backend.scoring.risk_engine import RiskEngine
@@ -242,7 +242,7 @@ def build_expanded_benign_suite():
     return benign, valid
 
 
-def check_phone_verification(detector: YOLO26Detector, det: DetectionResult) -> bool:
+def check_phone_verification(detector: YOLOv8Detector, det: DetectionResult) -> bool:
     """Applies EviGuard's exact calibrated geometric & frame-size phone verification gates."""
     bx1, by1, bx2, by2 = det.box
     bw = abs(bx2 - bx1)
@@ -366,7 +366,7 @@ def run_single_arm(arm_id: str):
     if arm_id in ("raw_yolo_s1", "raw_yolo_s3", "parallel_only", "tracker_only", "wo_verification", "wo_verif_pose"):
         raw_model = YOLO(BEST_PT)
     else:
-        detector = YOLO26Detector(det_config)
+        detector = YOLOv8Detector(det_config)
 
     pose_est = PoseGazeEstimator(pose_cfg) if (uses_pose and arm_id != "haar_hsv") else None
     executor = ThreadPoolExecutor(max_workers=2) if uses_parallel else None

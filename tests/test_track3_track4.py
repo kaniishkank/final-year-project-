@@ -11,6 +11,7 @@ Track 3 & Track 4 Regression Tests:
 
 import os
 import shutil
+import pytest
 import yaml
 
 from backend.db.models import DatabaseManager
@@ -166,6 +167,16 @@ def test_verdict_aggregation_and_calibration_bounds(tmp_path):
         db.update_incident_verdict(inc.id, "FALSE_POSITIVE")
     prop_floor = cal_exclude.propose_calibration(db, current_weights={"head_pose_deviation": 20.0}, baseline_weights={"head_pose_deviation": 20.0})
     assert prop_floor["proposed_weights"]["head_pose_deviation"] == 15.0
+
+
+def test_calibration_config_errors_are_not_silently_ignored(tmp_path):
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        VerdictCalibrator._load_yaml(str(tmp_path / "missing.yaml"))
+
+    malformed = tmp_path / "malformed.yaml"
+    malformed.write_text("invalid: [", encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid or unreadable"):
+        VerdictCalibrator._load_yaml(str(malformed))
 
 
 def test_calibration_hot_reload_persistence_and_reset(tmp_path):

@@ -9,6 +9,7 @@ import concurrent.futures
 from dataclasses import dataclass
 from datetime import datetime
 import json
+import logging
 import math
 import os
 import queue
@@ -35,6 +36,8 @@ from backend.scoring.risk_engine import RiskEngine, RiskAssessment
 from backend.scoring.temporal_analyzer import TemporalBehaviourAnalyzer, normalize_signal_to_event_type
 from backend.tracking.tracker import CustomTracker, PersonTracker, TrackedObject
 from robust_detector import EviGuardRobustEngine
+
+logger = logging.getLogger("EviGuard.Pipeline")
 
 
 @dataclass
@@ -259,14 +262,18 @@ class EviGuardPipeline:
             pass
 
     def _load_config(self, config_path: str) -> Dict[str, Any]:
-        """Loads configuration from YAML file or provides robust defaults."""
-        if os.path.exists(config_path):
-            try:
-                with open(config_path, "r") as f:
-                    return yaml.safe_load(f) or {}
-            except Exception:
-                pass
-        return {}
+        """Loads configuration and surfaces malformed or missing runtime configuration."""
+        if not os.path.isfile(config_path):
+            raise FileNotFoundError(f"EviGuard configuration file does not exist: {config_path}")
+        try:
+            with open(config_path, "r", encoding="utf-8") as config_file:
+                config = yaml.safe_load(config_file)
+        except (OSError, yaml.YAMLError) as exc:
+            logger.exception("Failed to load EviGuard configuration from %s", config_path)
+            raise ValueError(f"Invalid or unreadable EviGuard configuration: {config_path}") from exc
+        if not isinstance(config, dict):
+            raise ValueError(f"EviGuard configuration must contain a YAML mapping: {config_path}")
+        return config
 
     def apply_runtime_settings(self, updated_cfg: Dict[str, Any]):
         """Hot-updates runtime thresholds and risk weights from config without restarting pipeline."""
@@ -325,6 +332,7 @@ class EviGuardPipeline:
         tracked_detections: List[DetectionResult],
         pose_gaze: Optional[PoseGazeResult],
         person_count: int,
+        track_candidate_presence: bool = True,
     ) -> Dict[str, Dict[str, Any]]:
         signals: Dict[str, Dict[str, Any]] = {}
         weights = self.risk_engine.get_weights()
@@ -352,7 +360,9 @@ class EviGuardPipeline:
         if person_count > 1 or (pose_gaze and getattr(pose_gaze, "face_count", 1) > 1):
             _add_sig("MULTIPLE_PERSONS", 0.90, weights.get("multiple_persons", 90.0))
 
-        if pose_gaze and (pose_gaze.is_absent or (person_count == 0 and not pose_gaze.face_detected)):
+        if track_candidate_presence and pose_gaze and (
+            pose_gaze.is_absent or (person_count == 0 and not pose_gaze.face_detected)
+        ):
             _add_sig("FACE_ABSENT", 0.90, weights.get("face_absent", 85.0))
 
         if "PHONE_DETECTED" not in signals and pose_gaze and (getattr(pose_gaze, "hand_signalling", False) or getattr(pose_gaze, "hand_gesture_label", "")):
@@ -386,7 +396,11 @@ class EviGuardPipeline:
                     co_occurring_events=ep.get("co_occurring_events", []),
                 )
             except Exception:
-                pass
+                logger.exception(
+                    "Failed to flush behavioural event for candidate %s, session %s",
+                    ep.get("student_id"),
+                    ep.get("session_id"),
+                )
         return emitted
 
     @staticmethod
@@ -404,6 +418,7 @@ class EviGuardPipeline:
         session_id: str = "default_session",
         candidate_name: str = "Candidate",
         candidate_id: Optional[str] = None,
+        track_candidate_presence: bool = True,
     ) -> PipelineOutput:
         """Executes full analysis pipeline with parallel threads, custom tracker, and temporal voting buffers."""
         self.frame_index += 1
@@ -578,7 +593,12 @@ class EviGuardPipeline:
         # 4. Track 3 Temporal Episode Debounce + Repeat/Co-occurrence Analysis + Risk Scoring
         primary_student_id = self.active_student_ids[0] if self.active_student_ids else 1
         resolved_candidate_id = self._resolve_candidate_id(session_id, candidate_id, candidate_name)
-        frame_signals = self._extract_canonical_signals(tracked_detections, pose_gaze_result, person_count)
+        frame_signals = self._extract_canonical_signals(
+            tracked_detections,
+            pose_gaze_result,
+            person_count,
+            track_candidate_presence=track_candidate_presence,
+        )
         temporal_state = self.temporal_analyzer.update(
             student_id=resolved_candidate_id,
             session_id=session_id,
@@ -605,7 +625,11 @@ class EviGuardPipeline:
                     co_occurring_events=ep.get("co_occurring_events", []),
                 )
             except Exception:
-                pass
+                logger.exception(
+                    "Failed to persist behavioural event for candidate %s, session %s",
+                    ep.get("student_id"),
+                    ep.get("session_id"),
+                )
 
         risk_result = self.risk_engine.evaluate(
             detections=tracked_detections,
@@ -613,6 +637,7 @@ class EviGuardPipeline:
             person_count=person_count,
             student_id=primary_student_id,
             repeat_context=temporal_state,
+            track_candidate_presence=track_candidate_presence,
         )
 
         # Ensure incident logging only fires for SUSPICIOUS/CRITICAL events (>= 60 or direct trigger),
@@ -631,7 +656,7 @@ class EviGuardPipeline:
                     active_violations=risk_result.active_violations
                 )
             except Exception:
-                pass
+                logger.exception("Failed to persist telemetry for session %s frame %s", session_id, self.frame_index)
 
         # 6. Incident Handling & Evidence Recording with Cooldown & State-Transition Deduplication
         logged_incident_dict = None
@@ -722,15 +747,8 @@ class EviGuardPipeline:
                             snapshot_path or clip_path,
                         )
                 except Exception:
-                    logged_incident_dict = {
-                        "violation_type": primary_v.upper(),
-                        "severity": explanation.severity,
-                        "risk_score": risk_result.smoothed_score,
-                        "reason_summary": explanation.summary_headline,
-                        "reason_narrative": explanation.narrative_report,
-                        "evidence_clip_path": clip_path,
-                        "evidence_snapshot_path": snapshot_path,
-                    }
+                    logger.exception("Failed to persist incident for session %s frame %s", session_id, self.frame_index)
+                    logged_incident_dict = None
 
                 # Also log deduplicated forensic entry to violations_log.json
                 v_box = [0.0, 0.0, 0.0, 0.0]

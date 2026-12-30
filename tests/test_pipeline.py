@@ -1,9 +1,9 @@
 """
 EviGuard AI Proctoring System - End-to-End Pipeline Verification & Benchmark Suite
-1. Loads YOLO26, MediaPipe Pose/Gaze, MediaPipe FaceMesh, and CustomTracker.
+1. Loads YOLOv8n, MediaPipe Pose/Gaze, MediaPipe FaceMesh, and CustomTracker.
 2. Reads sample video frames.
 3. For each frame:
-   - Runs YOLO26 detection
+   - Runs YOLOv8n detection
    - Runs MediaPipe Pose & FaceMesh
    - Updates the CustomTracker
    - Computes the threat score
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from backend.db.models import DatabaseManager
 from backend.detection.base import DetectionResult
 from backend.detection.factory import DetectorFactory
-from backend.detection.yolo26_detector import YOLO26Detector, MockDetector
+from backend.detection.yolo26_detector import YOLOv8Detector, MockDetector
 from backend.explainability.reason_generator import ReasonGenerator
 from backend.pipeline import EviGuardPipeline
 from backend.pose.pose_gaze import PoseGazeEstimator, PoseGazeResult
@@ -73,6 +73,36 @@ def test_detector_factory():
     results = mock_det.detect(dummy_frame)
     assert len(results) >= 1
     assert results[0].class_name == "person"
+
+
+def test_static_image_evaluation_suppresses_candidate_absence_only():
+    absent_pose = PoseGazeResult(
+        face_detected=False,
+        face_count=0,
+        yaw=0.0,
+        pitch=0.0,
+        roll=0.0,
+        gaze_direction="UNKNOWN",
+        is_looking_away=False,
+        is_absent=True,
+        absence_frames=30,
+    )
+    pipeline = EviGuardPipeline.__new__(EviGuardPipeline)
+    pipeline.risk_engine = RiskEngine()
+
+    static_signals = pipeline._extract_canonical_signals(
+        [], absent_pose, person_count=0, track_candidate_presence=False
+    )
+    live_signals = pipeline._extract_canonical_signals([], absent_pose, person_count=0)
+    static_risk = RiskEngine().evaluate(
+        [], absent_pose, person_count=0, track_candidate_presence=False
+    )
+    live_risk = RiskEngine().evaluate([], absent_pose, person_count=0)
+
+    assert "FACE_ABSENT" not in static_signals
+    assert "FACE_ABSENT" in live_signals
+    assert "FACE_ABSENT" not in static_risk.active_violations
+    assert "FACE_ABSENT" in live_risk.active_violations
 
 
 def test_custom_tracker_identity_and_voting():
@@ -142,9 +172,17 @@ def test_database_manager(temp_db):
     assert incidents[0]["violation_type"] == "PHONE_DETECTED"
 
 
+def test_pipeline_rejects_malformed_runtime_config(tmp_path):
+    config_path = tmp_path / "invalid.yaml"
+    config_path.write_text("invalid: [", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Invalid or unreadable EviGuard configuration"):
+        EviGuardPipeline(str(config_path))
+
+
 def run_pipeline_benchmark(num_frames: int = 30) -> Dict[str, Any]:
     """Executes the full pipeline loop, measures latencies and FPS, and verifies performance metrics."""
-    detector = YOLO26Detector({"imgsz": 224, "nms_free": True})
+    detector = YOLOv8Detector({"imgsz": 224, "nms_free": True})
     tracker = CustomTracker()
     pose_gaze = PoseGazeEstimator()
     risk_engine = RiskEngine()
@@ -168,7 +206,7 @@ def run_pipeline_benchmark(num_frames: int = 30) -> Dict[str, Any]:
         cv2.circle(frame, (cx, 200), 50, (200, 200, 200), -1)
         cv2.rectangle(frame, (cx - 70, 250), (cx + 70, 440), (180, 150, 120), -1)
 
-        # 1. Run YOLO26 Detection (stride = 3 for high-speed streaming)
+        # 1. Run YOLOv8n detection (stride = 3 for high-speed streaming)
         is_detection_frame = (frame_idx % 3 == 0)
         t_yolo_0 = time.time()
         if is_detection_frame:

@@ -1,4 +1,5 @@
 import collections
+import logging
 import math
 import os
 import sys
@@ -12,6 +13,8 @@ from ultralytics import YOLO
 
 from backend.detection.scene_analyzer import SceneQualityAnalyzer
 from backend.detection.yolo26_detector import apply_clahe_preprocessing
+
+logger = logging.getLogger("EviGuard.RobustDetector")
 
 # MediaPipe Solutions compatibility shim for Python 3.14+
 if not hasattr(mp, "solutions"):
@@ -93,17 +96,22 @@ class EviGuardRobustEngine:
     UNIFIED_THREAT = 95
     UNIFIED_COLOR = (0, 0, 255)  # BGR Red
 
-    def __init__(self, model_path: Optional[str] = None, adaptive_config: Optional[Dict[str, Any]] = None):
-        candidate_weights = []
-        if model_path:
-            candidate_weights.append(model_path)
-        candidate_weights.extend([
-            "best.pt",
-            "backend/weights/best.pt",
-            "yolov8n.pt",
-        ])
-        weights_path = next((p for p in candidate_weights if p and os.path.exists(p)), "yolov8n.pt")
-        self.model = YOLO(weights_path)
+    def __init__(
+        self,
+        model_path: Optional[str] = "models/phase2_yolov8n/weights/best.pt",
+        adaptive_config: Optional[Dict[str, Any]] = None,
+    ):
+        weights_path = os.path.abspath(model_path or "models/phase2_yolov8n/weights/best.pt")
+        if not os.path.isfile(weights_path):
+            raise FileNotFoundError(
+                f"Required YOLOv8 checkpoint is missing: {weights_path}. "
+                "The robust engine will not substitute generic yolov8n.pt weights."
+            )
+        try:
+            self.model = YOLO(weights_path)
+        except Exception as exc:
+            logger.exception("Failed to load required YOLOv8 checkpoint %s", weights_path)
+            raise RuntimeError(f"Failed to load required YOLOv8 checkpoint: {weights_path}") from exc
 
         self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
         self.use_half = bool(torch.cuda.is_available())

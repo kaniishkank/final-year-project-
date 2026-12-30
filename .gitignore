@@ -14,6 +14,8 @@ __pycache__/
 # Large model weights (auto-downloaded by ultralytics)
 *.pt
 *.onnx
+!models/phase2_yolov8n/weights/best.pt
+!backups/phase1_baseline/best.pt
 
 # YOLO training runs
 runs/

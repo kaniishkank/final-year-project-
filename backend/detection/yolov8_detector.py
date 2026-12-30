@@ -1,13 +1,8 @@
-"""
-YOLO26 / YOLOv8 Detector Compatibility Shim
-Redirects to YOLO26Detector implementation.
-"""
-
+"""Stable YOLOv8 detector import path."""
 from .yolo26_detector import (
-    YOLO26Detector,
-    YOLOv26Detector,
     YOLOv8Detector,
+    YOLO26Detector,
     MockDetector,
 )
 
-__all__ = ["YOLO26Detector", "YOLOv26Detector", "YOLOv8Detector", "MockDetector"]
+__all__ = ["YOLOv8Detector", "YOLO26Detector", "MockDetector"]

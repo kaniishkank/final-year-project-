@@ -8,7 +8,7 @@ EviGuard is a multi-modal computer vision and Explainable AI (XAI) automated exa
 
 1. **Multi-Object Detection (`backend/detection/`)**:
    - Powered by **YOLOv8n** (`yolov8n.pt` / custom-trained `best.pt` on `exam_chit`, `cell_phone`, `book`) with Stride-3 temporal amortization and geometric filtering (aspect ratio `1.0–3.2`, min area `1,200 px²`) to reject benign cylindrical objects (pens, lip-balm).
-   - Extensible factory pattern (`YOLO26Detector` / `DetectorFactory`) with classical HSV/contour fallback.
+   - Extensible factory pattern (`YOLOv8Detector` / `DetectorFactory`) with classical HSV/contour fallback.
 
 2. **Temporal Entity Tracking (`backend/tracking/`)**:
    - IoU and Centroid-based tracker (`CustomTracker`) ensuring persistent candidate tracking across Stride-3 frames and detecting unauthorized secondary persons entering the test environment.

@@ -70,20 +70,7 @@ class ReportGenerator:
         """Fetches session metadata and incident records from eviguard.db."""
         session = self.db_manager.get_session_by_id(session_id)
         if not session:
-            # Fallback mock/empty session if not found in db
-            session = {
-                "session_id": session_id,
-                "candidate_id": "N/A",
-                "candidate_name": "Candidate",
-                "exam_title": "Assessment",
-                "start_time": datetime.now().isoformat(),
-                "end_time": None,
-                "status": "COMPLETED",
-                "total_incidents": 0,
-                "peak_risk_score": 0.0,
-                "avg_risk_score": 0.0,
-                "integrity_index": 100.0,
-            }
+            raise ValueError(f"Cannot generate a report: exam session '{session_id}' does not exist.")
         
         incidents = self.db_manager.get_session_incidents(session_id)
         return {
@@ -403,7 +390,7 @@ class ReportGenerator:
             ]))
             story.append(xai_box)
         else:
-            story.append(Paragraph("Continuous multi-modal telemetry (YOLO26 vision, solvePnP 3D pose, and MediaPipe face & hand tracking) verified full visual integrity with zero threshold exceedances.", xai_narrative_style))
+            story.append(Paragraph("Continuous multi-modal telemetry (YOLOv8n vision, solvePnP 3D pose, and MediaPipe face & hand tracking) verified full visual integrity with zero threshold exceedances.", xai_narrative_style))
 
         story.append(Spacer(1, 14))
 

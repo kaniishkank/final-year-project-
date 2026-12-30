@@ -1,6 +1,6 @@
 """
 Script to generate a professional academic reference PDF for:
-YOLO Model Accuracy Comparison, Extensibility Guide (YOLOv26 / Future Models), and Training Dataset Breakdown.
+YOLOv8n accuracy comparison, extensibility guidance, and training dataset breakdown.
 """
 
 import os

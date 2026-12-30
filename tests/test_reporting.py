@@ -123,3 +123,11 @@ def test_report_generator_oop_interface(mock_db):
     csv_text = rg.generate_csv(session_id)
     assert len(pdf) > 0
     assert len(csv_text) > 0
+
+
+def test_missing_session_report_is_rejected(tmp_path):
+    db_file = tmp_path / "missing_session.db"
+    db = DatabaseManager(f"sqlite:///{db_file}")
+
+    with pytest.raises(ValueError, match="does not exist"):
+        ReportGenerator(db).get_session_data("NOT_A_SESSION")

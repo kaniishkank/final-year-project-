@@ -35,7 +35,7 @@ detection:
   - remote
 adaptive_detection:
   enabled: true
-  log_parameters: false
+  log_parameters: true
   low_light_threshold: 85.0
   high_glare_threshold: 215.0
   low_contrast_threshold: 36.0

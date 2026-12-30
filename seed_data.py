@@ -1,7 +1,4 @@
-"""
-Seed Script for EviGuard
-Populates data/eviguard.db with realistic exam sessions, telemetry metrics, snapshots, and incident records.
-"""
+"""DEVELOPMENT DEMO ONLY: seed synthetic sessions, telemetry, mock evidence, and incidents."""
 
 from datetime import datetime, timedelta
 import os

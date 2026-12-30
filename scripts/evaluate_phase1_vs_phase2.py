@@ -31,7 +31,7 @@ if ROOT not in sys.path:
 
 from backend.db.models import DatabaseManager  # noqa: E402
 from backend.detection.base import DetectionResult  # noqa: E402
-from backend.detection.yolo26_detector import YOLO26Detector  # noqa: E402
+from backend.detection.yolo26_detector import YOLOv8Detector  # noqa: E402
 from backend.pipeline import EviGuardPipeline  # noqa: E402
 from backend.pose.pose_gaze import PoseGazeResult  # noqa: E402
 from backend.scoring.calibration import VerdictCalibrator  # noqa: E402
@@ -65,7 +65,13 @@ def benchmark_phase2_pipeline_e2e(config_path: str, test_imgs):
         if test_imgs:
             w_img = cv2.imread(test_imgs[0])
             if w_img is not None:
-                pipeline.process_frame(w_img, session_id="T5_WARMUP", candidate_name="Eval", candidate_id="CAND-T5")
+                pipeline.process_frame(
+                    w_img,
+                    session_id="T5_WARMUP",
+                    candidate_name="Eval",
+                    candidate_id="CAND-T5",
+                    track_candidate_presence=False,
+                )
 
         t_suite_start = time.perf_counter()
         for r in range(3):
@@ -75,7 +81,13 @@ def benchmark_phase2_pipeline_e2e(config_path: str, test_imgs):
                 img = cv2.imread(p)
                 if img is None:
                     continue
-                pipeline.process_frame(img, session_id="T5_SESS", candidate_name="Phase II Eval", candidate_id="CAND-T5")
+                pipeline.process_frame(
+                    img,
+                    session_id="T5_SESS",
+                    candidate_name="Phase II Eval",
+                    candidate_id="CAND-T5",
+                    track_candidate_presence=False,
+                )
             dt = time.perf_counter() - t0
             run_fps.append(len(test_imgs) / dt)
             run_lat_ms.append((dt / len(test_imgs)) * 1000.0)
@@ -87,7 +99,13 @@ def benchmark_phase2_pipeline_e2e(config_path: str, test_imgs):
             img = cv2.imread(p)
             if img is None:
                 continue
-            out = pipeline.process_frame(img, session_id="T5_SESS", candidate_name="Phase II Eval", candidate_id="CAND-T5")
+            out = pipeline.process_frame(
+                img,
+                session_id="T5_SESS",
+                candidate_name="Phase II Eval",
+                candidate_id="CAND-T5",
+                track_candidate_presence=False,
+            )
             unauth_flags = [
                 v for v in out.risk.active_violations
                 if any(k in v.upper() for k in ("UNAUTHORIZED", "PHONE", "BOOK", "NOTES", "CHIT", "PAPER"))
@@ -261,14 +279,14 @@ def main():
 
     # 1. Lighting regimes comparison (Static Baseline vs Adaptive Phase II on custom best.pt)
     det_cfg_base = dict(cfg.get("detection", {}))
-    det_cfg_base["model_path"] = "best.pt"
+    det_cfg_base["model_path"] = "yolov8n.pt"
     det_cfg_base["adaptive_detection"] = {"enabled": False, "occlusion_aware_nms": False}
-    det_base = YOLO26Detector(det_cfg_base)
+    det_base = YOLOv8Detector(det_cfg_base)
 
     det_cfg_adap = dict(cfg.get("detection", {}))
     det_cfg_adap["model_path"] = cfg.get("detection", {}).get("model_path", "best.pt")
     det_cfg_adap["adaptive_detection"] = dict(cfg.get("adaptive_detection", {}))
-    det_adap = YOLO26Detector(det_cfg_adap)
+    det_adap = YOLOv8Detector(det_cfg_adap)
 
     lighting_matrix = []
     for cond in ("normal", "dim", "low_contrast", "bright_glare"):
@@ -283,9 +301,11 @@ def main():
     coco_base_cfg["model_path"] = "yolov8n.pt"
     coco_base_cfg["adaptive_detection"] = {"enabled": False, "occlusion_aware_nms": False}
     coco_adap_cfg = dict(cfg.get("detection", {}))
-    coco_adap_cfg["model_path"] = "yolov8n.pt"
+    coco_adap_cfg["model_path"] = cfg.get("detection", {}).get(
+        "model_path", "models/phase2_yolov8n/weights/best.pt"
+    )
     coco_adap_cfg["adaptive_detection"] = dict(cfg.get("adaptive_detection", {}))
-    fp_examples = check_phase1_fp_examples(YOLO26Detector(coco_base_cfg), YOLO26Detector(coco_adap_cfg), cfg_path)
+    fp_examples = check_phase1_fp_examples(YOLOv8Detector(coco_base_cfg), YOLOv8Detector(coco_adap_cfg), cfg_path)
 
     # 3. End-to-End Pipeline FPS / Latency / Negative Frames / Track 3 Events
     phase2_e2e = benchmark_phase2_pipeline_e2e(cfg_path, test_imgs)
@@ -315,8 +335,15 @@ def main():
             "heldout_detection_metrics_test": phase1_baseline.get("heldout_detection_metrics_test"),
             "pipeline_end_to_end_benchmark": phase1_baseline.get("pipeline_end_to_end_benchmark"),
             "negative_frame_fp_check": phase1_baseline.get("negative_frame_fp_check"),
+            "checkpoint_status": (
+                "UNAVAILABLE: the phase1-baseline tag and archive contain no best.pt checkpoint"
+            ),
         },
         "phase2_evaluation": {
+            "comparison_note": (
+                "The per-image static reference uses generic yolov8n.pt because the original Phase I "
+                "best.pt checkpoint is unavailable; these values are not a Phase I reproduction."
+            ),
             "lighting_comparison": lighting_matrix,
             "phase1_fp_examples_comparison": fp_examples,
             "pipeline_end_to_end_benchmark": phase2_e2e,

@@ -13,7 +13,11 @@ import numpy as np
 
 from backend.detection.base import DetectionResult
 from backend.detection.scene_analyzer import SceneQualityAnalyzer
-from backend.detection.yolo26_detector import apply_nms_suppression, YOLO26Detector
+from backend.detection.yolo26_detector import (
+    YOLO26Detector,
+    YOLOv8Detector,
+    apply_nms_suppression,
+)
 from scripts.annotate_video_events import parse_cli_event_spec, validate_annotations_payload
 from scripts.version_session_dataset import (
     cluster_sessions_by_dhash,
@@ -110,11 +114,60 @@ def test_occlusion_aware_nms_preserves_cooccurring_phone_and_book():
     assert kept_names.count("book") == 1  # Co-occurring book preserved; duplicate dropped
 
 
+def test_legacy_detector_name_is_backward_compatible():
+    assert YOLO26Detector is YOLOv8Detector
+
+
+def test_missing_custom_checkpoint_fails_explicitly():
+    import pytest
+
+    with pytest.raises(FileNotFoundError, match="Configured YOLOv8 checkpoint does not exist"):
+        YOLOv8Detector({"model_path": "missing-phase2-checkpoint.pt"})
+
+
+def test_unreadable_custom_checkpoint_fails_without_generic_fallback(tmp_path, monkeypatch):
+    import pytest
+    import ultralytics
+
+    custom_weights = tmp_path / "best.pt"
+    custom_weights.write_bytes(b"not-a-model")
+
+    def fail_load(_path):
+        raise ValueError("invalid checkpoint")
+
+    monkeypatch.setattr(ultralytics, "YOLO", fail_load)
+    with pytest.raises(RuntimeError, match="Failed to load configured YOLOv8 checkpoint"):
+        YOLOv8Detector({"model_path": str(custom_weights)})
+
+
+def test_robust_engine_missing_checkpoint_fails_explicitly():
+    import pytest
+    from robust_detector import EviGuardRobustEngine
+
+    with pytest.raises(FileNotFoundError, match="will not substitute generic yolov8n.pt"):
+        EviGuardRobustEngine(model_path="missing-phase2-checkpoint.pt")
+
+
+def test_robust_engine_unreadable_checkpoint_fails_without_generic_fallback(tmp_path, monkeypatch):
+    import pytest
+    import robust_detector
+
+    custom_weights = tmp_path / "best.pt"
+    custom_weights.write_bytes(b"not-a-model")
+
+    def fail_load(_path):
+        raise ValueError("invalid checkpoint")
+
+    monkeypatch.setattr(robust_detector, "YOLO", fail_load)
+    with pytest.raises(RuntimeError, match="Failed to load required YOLOv8 checkpoint"):
+        robust_detector.EviGuardRobustEngine(model_path=str(custom_weights))
+
+
 def test_robust_engine_scene_switch_clears_stale_cache():
     """Verify EviGuardRobustEngine scene-switch guard clears cached detections between unrelated frames."""
     from robust_detector import EviGuardRobustEngine
 
-    engine = EviGuardRobustEngine(model_path="best.pt", adaptive_config={"enabled": True, "occlusion_aware_nms": True})
+    engine = EviGuardRobustEngine(model_path="yolov8n.pt", adaptive_config={"enabled": True, "occlusion_aware_nms": True})
     # Frame 1 sets cached detection on odd/even cycle
     dark_frame = np.full((480, 640, 3), 20, dtype=np.uint8)
     bright_frame = np.full((480, 640, 3), 220, dtype=np.uint8)

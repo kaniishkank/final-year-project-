@@ -1,36 +1,55 @@
-# EviGuard Phase II — Dataset Provenance, Consent & Licence Registry
+# EviGuard Phase II — Dataset Provenance, Consent & License Registry
 
-> **Policy (Track 1 Scope Control):** Keep target classes locked to `data.yaml` (`exam_chit`, `cell_phone`, `book`) unless explicitly approved. Physical distractors (pens, calculators, bottles, eyeglasses, resting hands) must be included as **background/negative examples** (empty `.txt` label files). Do not record actual unconsented exams or identifiable external students without documented college/IRB approval.
+## Evidence status
 
----
+The project owner reports that the internal pilot material was staged by team
+members with consent and that no external personal data was collected. The
+repository does not contain consent forms, facility permission, ethics
+review/exemption, or an audit record that verifies those claims. Treat them as
+owner-reported, not independently verified, until the records below are
+provided. Do not include identifiable consent documents in this repository.
 
-## 1. Ethics & Consent Checklist
-- [ ] Written permission obtained from department / exam-cell / college facility prior to staged captures (`[INSERT REF / DATE]`).
-- [ ] Informed consent collected from all staged participants (right to withdraw prior to dataset freeze).
-- [ ] No real live examinations or non-consenting bystanders recorded.
-- [ ] Third-party public images verified for license compatibility, original URL, and label mapping before merging.
+The public-media log records 15 Unsplash images and three Pexels video clips.
+The source descriptions include people and/or hands in some public media;
+therefore a blanket claim of "zero external PII" is not substantiated by this
+repository. No names or contact details are recorded in the dataset metadata,
+but that is not equivalent to a visual-identity review. Confirm the applicable
+license terms and suitability for the intended research/publication before
+redistribution.
 
----
+## Dataset versions and scope
 
-## 2. Dataset Version & Source Summary
-| Version Tag | Date | Unique Images | Train / Val / Test | Capture Conditions Covered | Notes |
-|---|---|---:|---|---|---|
-| `v1.0-phase1` | 2026-12-07 | 287 | 201 / 43 / 43 | `exam_domain` (50), `composited_sample` (148), `bg_neg` (88), `real_webcam` (1) | Phase I baseline (`phase1-baseline`) |
-| `v2.0-phase2` | `[YYYY-MM-DD]` | `[TBD]` | `[TBD]` | Added normal/dim/backlit, angled, occlusion, physical distractors | Session-separated via `scripts/version_session_dataset.py` |
+| Version | Date | Unique images | Train / val / test | Provenance |
+|---|---|---:|---|---|
+| `v1.0-phase1` | 2026-12-07 | 287 | 201 / 43 / 43 | Existing internal academic corpus; consent and capture records are not archived in this repository. |
+| `v2.0-phase2` | 2026-12-29 | 302 | 212 / 45 / 45 | 287-image legacy corpus plus 15 public distractor images; manifest digest `f9da0acc005f`. Three public Pexels clips are in `dataset/raw_staged/videos` and are not part of the 302-image split. See `split_manifest_v2.json` and `PROVENANCE_LOG_TEMPLATE.csv`. |
 
----
+Target classes remain those in `data.yaml`: `exam_chit`, `cell_phone`, and
+`book`. Public physical-distractor images are logged as negative examples.
+Lighting and occlusion variants in the evaluation are synthetic transforms,
+not additional captured images.
 
-## 3. Capture & External Source Log
-Record every staged capture session or external dataset batch in `dataset/PROVENANCE_LOG_TEMPLATE.csv` (or copy into `dataset/provenance_log.csv`).
+## Records required before claiming ethics/provenance completion
 
-| Column | Description |
-|---|---|
-| `source_id` | Unique batch/session ID (must match filename prefix used by `version_session_dataset.py`, e.g., `sess01`) |
-| `source_type` | `staged_exam_image`, `physical_distractor_negative`, `staged_video_clip`, or `public_dataset` |
-| `lighting_condition` | `normal`, `dim`, `backlit_glare`, or `mixed` |
-| `camera_angle` | `eye_level`, `elevated_laptop`, `side_angle`, etc. |
-| `occlusion_present` | `none`, `partial_hand`, `partial_desk`, etc. |
-| `target_classes_or_distractors` | `cell_phone`, `book`, `exam_chit`, or distractor list (`pen, calculator, bottle`) |
-| `consent_ref_or_url` | Signed participant/facility approval ID or exact public source URL |
-| `license` | `Internal Academic (KPR IET Team 29 - Consented)` or exact SPDX license (e.g. `CC-BY-4.0`) |
-| `split_assigned` | `train`, `val`, `test`, or `eval_video_only` |
+Fill these from actual records; if an item is not applicable, record the
+documented rationale rather than leaving an implied approval:
+
+- Institution and facility/premises covered, and the responsible authority.
+- Written permission/approval reference, issue date, and validity period.
+- Ethics committee / IRB review or formal exemption reference.
+- Consent form version/date and pseudonymous participant reference(s).
+- Data controller, authorized storage location, retention period, and deletion
+  procedure.
+- Reviewer sign-off/date for the capture setting and bystander review.
+- Per-asset license/source verification and a review of human imagery.
+
+The CSV marks the legacy corpus consent and personal-data status as
+owner-reported and unverified. Rows marked `NOT CAPTURED` describe abandoned
+capture plans and are not dataset assets. Public-media attribution does not
+substitute for institutional permission or participant consent.
+
+## Provenance log
+
+`PROVENANCE_LOG_TEMPLATE.csv` records the source IDs, split/use, public source
+URLs, and current verification limits. Copy it to a separate provenance log
+when appending future source batches; do not overwrite existing source records.

@@ -1,13 +1,13 @@
 {
-  "evaluation_timestamp": "2026-12-29 15:47:31",
+  "evaluation_timestamp": "2026-12-30 13:29:29",
   "git_branch": "phase2-development",
-  "git_commit_evaluated": "46a2b08",
+  "git_commit_evaluated": "a0151f5",
   "hardware": {
     "platform": "Windows-11-10.0.26300-SP0",
-    "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
-    "python": "3.14.3",
+    "processor": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+    "python": "3.12.2",
     "cpu_logical_cores": 8,
-    "ram_total_gb": 7.73
+    "ram_total_gb": 7.79
   },
   "phase1_frozen_baseline": {
     "git_tag": "phase1-baseline",
@@ -94,30 +94,32 @@
           "pipeline_violations": []
         }
       ]
-    }
+    },
+    "checkpoint_status": "UNAVAILABLE: the phase1-baseline tag and archive contain no best.pt checkpoint"
   },
   "phase2_evaluation": {
+    "comparison_note": "The per-image static reference uses generic yolov8n.pt because the original Phase I best.pt checkpoint is unavailable; these values are not a Phase I reproduction.",
     "lighting_comparison": [
       {
         "condition": "normal",
         "baseline_static": {
           "condition": "normal",
           "images": 45,
-          "tp": 54,
+          "tp": 0,
           "fp": 0,
-          "fn": 5,
+          "fn": 59,
           "precision": 1.0,
-          "recall": 0.9153,
+          "recall": 0.0,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "normal",
           "images": 45,
-          "tp": 56,
-          "fp": 0,
-          "fn": 3,
-          "precision": 1.0,
-          "recall": 0.9492,
+          "tp": 44,
+          "fp": 13,
+          "fn": 15,
+          "precision": 0.7719,
+          "recall": 0.7458,
           "clahe_activation_rate": 0.756
         }
       },
@@ -126,21 +128,21 @@
         "baseline_static": {
           "condition": "dim",
           "images": 45,
-          "tp": 53,
+          "tp": 1,
           "fp": 0,
-          "fn": 6,
+          "fn": 58,
           "precision": 1.0,
-          "recall": 0.8983,
+          "recall": 0.0169,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "dim",
           "images": 45,
-          "tp": 56,
-          "fp": 0,
-          "fn": 3,
-          "precision": 1.0,
-          "recall": 0.9492,
+          "tp": 41,
+          "fp": 4,
+          "fn": 18,
+          "precision": 0.9111,
+          "recall": 0.6949,
           "clahe_activation_rate": 1.0
         }
       },
@@ -149,21 +151,21 @@
         "baseline_static": {
           "condition": "low_contrast",
           "images": 45,
-          "tp": 54,
+          "tp": 0,
           "fp": 0,
-          "fn": 5,
+          "fn": 59,
           "precision": 1.0,
-          "recall": 0.9153,
+          "recall": 0.0,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "low_contrast",
           "images": 45,
-          "tp": 55,
-          "fp": 1,
-          "fn": 4,
-          "precision": 0.9821,
-          "recall": 0.9322,
+          "tp": 43,
+          "fp": 5,
+          "fn": 16,
+          "precision": 0.8958,
+          "recall": 0.7288,
           "clahe_activation_rate": 1.0
         }
       },
@@ -172,21 +174,21 @@
         "baseline_static": {
           "condition": "bright_glare",
           "images": 45,
-          "tp": 54,
+          "tp": 1,
           "fp": 0,
-          "fn": 5,
+          "fn": 58,
           "precision": 1.0,
-          "recall": 0.9153,
+          "recall": 0.0169,
           "clahe_activation_rate": 0.0
         },
         "adaptive_phase2": {
           "condition": "bright_glare",
           "images": 45,
-          "tp": 56,
-          "fp": 1,
-          "fn": 3,
-          "precision": 0.9825,
-          "recall": 0.9492,
+          "tp": 47,
+          "fp": 13,
+          "fn": 12,
+          "precision": 0.7833,
+          "recall": 0.7966,
           "clahe_activation_rate": 0.756
         }
       }
@@ -195,18 +197,23 @@
       {
         "image": "bg_neg_train_019.jpg",
         "baseline_static_yolo_non_person": [],
-        "adaptive_yolo_non_person": [],
+        "adaptive_yolo_non_person": [
+          {
+            "class_name": "book",
+            "conf": 0.673
+          }
+        ],
         "adaptive_pipeline_seq": {
-          "pipeline_score": 43.0,
+          "pipeline_score": 98.0,
           "pipeline_violations": [
-            "HEAD_TURN (LEFT)"
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
           ]
         },
         "adaptive_scene_params": {
           "luminance": 185.15,
           "contrast": 78.18,
           "blur": 1362.27,
-          "object_scale": 1.35,
+          "object_scale": 1.155,
           "lighting_condition": "normal",
           "use_clahe": false,
           "adaptive_enabled": true,
@@ -216,32 +223,37 @@
           "default_conf": 0.28,
           "robust_phone_conf": 0.35,
           "robust_book_conf": 0.25,
-          "phone_min_area": 1620.0,
-          "book_min_area_custom": 5400.0,
-          "book_min_area_coco": 37800.0,
-          "chit_min_area": 148,
-          "chit_max_area": 12150,
+          "phone_min_area": 1386.0,
+          "book_min_area_custom": 4620.0,
+          "book_min_area_coco": 32340.0,
+          "chit_min_area": 127,
+          "chit_max_area": 10395,
           "lab_L_min": 160,
           "lab_ring_delta": 24.4,
           "hsv_v_min": 215
         },
-        "audit_note": "Phase I baseline pipeline flagged 95.0 CRITICAL via stale carryover; Phase II adaptive pipeline eliminated unauthorized_material FP."
+        "audit_note": "The archived Phase I score is stale carryover. The current Phase II static sequence triggered an unauthorized-material alert; generic COCO output is not a Phase I reproduction."
       },
       {
         "image": "bg_neg_train_020.jpg",
         "baseline_static_yolo_non_person": [],
-        "adaptive_yolo_non_person": [],
+        "adaptive_yolo_non_person": [
+          {
+            "class_name": "book",
+            "conf": 0.789
+          }
+        ],
         "adaptive_pipeline_seq": {
-          "pipeline_score": 65.0,
+          "pipeline_score": 98.0,
           "pipeline_violations": [
-            "FLAG: FINGER SIGNALLING (2 Extended Fingers)"
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
           ]
         },
         "adaptive_scene_params": {
           "luminance": 165.35,
           "contrast": 66.81,
           "blur": 1096.5,
-          "object_scale": 1.327,
+          "object_scale": 1.155,
           "lighting_condition": "normal",
           "use_clahe": false,
           "adaptive_enabled": true,
@@ -251,16 +263,16 @@
           "default_conf": 0.28,
           "robust_phone_conf": 0.35,
           "robust_book_conf": 0.25,
-          "phone_min_area": 1592.4,
-          "book_min_area_custom": 5308.0,
-          "book_min_area_coco": 37156.0,
-          "chit_min_area": 146,
-          "chit_max_area": 11943,
+          "phone_min_area": 1386.0,
+          "book_min_area_custom": 4620.0,
+          "book_min_area_coco": 32340.0,
+          "chit_min_area": 127,
+          "chit_max_area": 10395,
           "lab_L_min": 155,
           "lab_ring_delta": 23.6,
           "hsv_v_min": 212
         },
-        "audit_note": "Phase I baseline pipeline flagged 95.0 CRITICAL via stale carryover; Phase II adaptive pipeline eliminated unauthorized_material FP."
+        "audit_note": "The archived Phase I score is stale carryover. The current Phase II static sequence triggered an unauthorized-material alert; generic COCO output is not a Phase I reproduction."
       },
       {
         "image": "bg_neg_train_035.jpg",
@@ -272,22 +284,21 @@
         ],
         "adaptive_yolo_non_person": [
           {
-            "class_name": "cell phone",
-            "conf": 0.88
+            "class_name": "book",
+            "conf": 0.692
           }
         ],
         "adaptive_pipeline_seq": {
-          "pipeline_score": 65.0,
+          "pipeline_score": 100.0,
           "pipeline_violations": [
-            "FLAG: FINGER SIGNALLING (2 Extended Fingers)",
-            "SUSPICIOUS_DOWNWARD_SCRUTINY"
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
           ]
         },
         "adaptive_scene_params": {
           "luminance": 119.28,
           "contrast": 99.05,
           "blur": 1610.25,
-          "object_scale": 0.65,
+          "object_scale": 1.155,
           "lighting_condition": "normal",
           "use_clahe": false,
           "adaptive_enabled": true,
@@ -297,11 +308,11 @@
           "default_conf": 0.28,
           "robust_phone_conf": 0.35,
           "robust_book_conf": 0.25,
-          "phone_min_area": 780.0,
-          "book_min_area_custom": 2600.0,
-          "book_min_area_coco": 18200.0,
-          "chit_min_area": 75,
-          "chit_max_area": 9000,
+          "phone_min_area": 1386.0,
+          "book_min_area_custom": 4620.0,
+          "book_min_area_coco": 32340.0,
+          "chit_min_area": 127,
+          "chit_max_area": 10395,
           "lab_L_min": 144,
           "lab_ring_delta": 21.8,
           "hsv_v_min": 198
@@ -312,110 +323,104 @@
     "pipeline_end_to_end_benchmark": {
       "runs": 3,
       "frames_per_run": 45,
-      "total_duration_s": 35.88,
+      "total_duration_s": 59.0,
       "resolution": "640x480",
       "sampling_stride": 1,
-      "fps_mean": 3.8,
-      "fps_sd": 0.43,
-      "latency_ms_mean": 265.77,
-      "latency_ms_sd": 31.44,
+      "fps_mean": 2.54,
+      "fps_sd": 0.88,
+      "latency_ms_mean": 437.02,
+      "latency_ms_sd": 188.78,
       "run_fps": [
-        3.92,
-        4.15,
-        3.32
+        2.95,
+        1.53,
+        3.15
       ],
       "run_latency_ms": [
-        255.0,
-        241.13,
-        301.19
+        338.52,
+        654.67,
+        317.87
       ],
       "negative_frames_checked": 9,
-      "unauthorized_material_fps_count": 0,
+      "unauthorized_material_fps_count": 3,
       "negative_frame_details": [
         {
           "image": "bg_neg_val_001.jpg",
-          "pipeline_score": 100.0,
-          "risk_level": "CRITICAL",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
           "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
+          "all_violations": []
         },
         {
           "image": "bg_neg_val_008.jpg",
-          "pipeline_score": 100.0,
-          "risk_level": "CRITICAL",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
           "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
+          "all_violations": []
         },
         {
           "image": "bg_neg_val_011.jpg",
-          "pipeline_score": 100.0,
-          "risk_level": "CRITICAL",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
           "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
+          "all_violations": []
         },
         {
           "image": "bg_neg_val_014.jpg",
           "pipeline_score": 100.0,
           "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [],
+          "unauthorized_material_flags": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ],
           "all_violations": [
-            "FACE_ABSENT"
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
           ]
         },
         {
           "image": "chuttersnap-o7uFiOLpSL0-unsplash.jpg",
           "pipeline_score": 100.0,
           "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [],
+          "unauthorized_material_flags": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ],
           "all_violations": [
-            "FACE_ABSENT"
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
           ]
         },
         {
           "image": "luis-cortes-jbK3ArnfGM0-unsplash.jpg",
-          "pipeline_score": 100.0,
-          "risk_level": "CRITICAL",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
           "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
+          "all_violations": []
         },
         {
           "image": "michael-podger-DGNa4OkDnBM-unsplash.jpg",
           "pipeline_score": 100.0,
           "risk_level": "CRITICAL",
-          "unauthorized_material_flags": [],
+          "unauthorized_material_flags": [
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
+          ],
           "all_violations": [
-            "FACE_ABSENT"
+            "VIOLATION: UNAUTHORIZED EXAM MATERIAL DETECTED"
           ]
         },
         {
           "image": "train_sample_030.jpg",
-          "pipeline_score": 100.0,
-          "risk_level": "CRITICAL",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
           "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
+          "all_violations": []
         },
         {
           "image": "val_sample_027.jpg",
-          "pipeline_score": 100.0,
-          "risk_level": "CRITICAL",
+          "pipeline_score": 0.0,
+          "risk_level": "NORMAL",
           "unauthorized_material_flags": [],
-          "all_violations": [
-            "FACE_ABSENT"
-          ]
+          "all_violations": []
         }
       ],
-      "track3_discrete_events_logged": 21,
-      "flushed_open_events": 3
+      "track3_discrete_events_logged": 17,
+      "flushed_open_events": 4
     },
     "track3_readiness": {
       "labelled_video_clips_found": 3,
@@ -428,13 +433,13 @@
       "per_clip_validation": [
         {
           "total_ground_truth": 1,
-          "total_predicted": 11,
+          "total_predicted": 9,
           "tp": 1,
-          "fp": 10,
+          "fp": 8,
           "fn": 0,
-          "precision": 0.0909,
+          "precision": 0.1111,
           "recall": 1.0,
-          "f1": 0.1667,
+          "f1": 0.2,
           "per_class": {
             "FACE_ABSENT": {
               "tp": 0,
@@ -454,53 +459,41 @@
             },
             "UNAUTHORIZED_NOTES": {
               "tp": 1,
-              "fp": 5,
+              "fp": 3,
               "fn": 0,
-              "precision": 0.1667,
+              "precision": 0.25,
               "recall": 1.0,
-              "f1": 0.2857
+              "f1": 0.4
             }
           },
           "limitation_note": "Small-sample caveat: only 1 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates.",
           "object_events_only": {
             "total_ground_truth": 1,
-            "total_predicted": 6,
+            "total_predicted": 4,
             "tp": 1,
-            "fp": 5,
+            "fp": 3,
             "fn": 0,
-            "precision": 0.1667,
+            "precision": 0.25,
             "recall": 1.0,
-            "f1": 0.2857,
+            "f1": 0.4,
             "per_class": {
               "UNAUTHORIZED_NOTES": {
                 "tp": 1,
-                "fp": 5,
+                "fp": 3,
                 "fn": 0,
-                "precision": 0.1667,
+                "precision": 0.25,
                 "recall": 1.0,
-                "f1": 0.2857
+                "f1": 0.4
               }
             },
             "limitation_note": "Small-sample caveat: only 1 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."
           },
           "predicted_events": [
             {
-              "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 0.08,
-              "end_ts": 0.96,
-              "duration": 0.88
-            },
-            {
               "event_type": "HAND_SIGNALLING",
               "start_ts": 0.08,
               "end_ts": 1.16,
               "duration": 1.08
-            },
-            {
-              "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 2.4,
-              "end_ts": 2.4,
-              "duration": 0.0
             },
             {
               "event_type": "HAND_SIGNALLING",
@@ -510,9 +503,9 @@
             },
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 4.84,
-              "end_ts": 6.64,
-              "duration": 1.8
+              "start_ts": 0.16,
+              "end_ts": 2.64,
+              "duration": 2.48
             },
             {
               "event_type": "HAND_SIGNALLING",
@@ -522,15 +515,15 @@
             },
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 9.84,
-              "end_ts": 18.4,
-              "duration": 8.56
+              "start_ts": 4.84,
+              "end_ts": 7.2,
+              "duration": 2.36
             },
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 20.96,
-              "end_ts": 20.96,
-              "duration": 0.0
+              "start_ts": 9.88,
+              "end_ts": 18.32,
+              "duration": 8.44
             },
             {
               "event_type": "FACE_ABSENT",
@@ -546,20 +539,20 @@
             },
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 22.0,
+              "start_ts": 20.4,
               "end_ts": 23.44,
-              "duration": 1.44
+              "duration": 3.04
             }
           ],
-          "video_path": "C:\\Users\\Kaushikan\\Desktop\\final year projecct\\dataset/raw_staged/videos/book_notes_desk.mp4",
+          "video_path": "C:\\Users\\HP\\Downloads\\final yr phase 2 implementation\\final-year-project-\\dataset/raw_staged/videos/book_notes_desk.mp4",
           "frames_processed": 587,
           "fps": 25.0
         },
         {
           "total_ground_truth": 0,
-          "total_predicted": 6,
+          "total_predicted": 7,
           "tp": 0,
-          "fp": 6,
+          "fp": 7,
           "fn": 0,
           "precision": 0.0,
           "recall": 0.0,
@@ -583,7 +576,7 @@
             },
             "UNAUTHORIZED_NOTES": {
               "tp": 0,
-              "fp": 4,
+              "fp": 5,
               "fn": 0,
               "precision": 0.0,
               "recall": 0.0,
@@ -593,9 +586,9 @@
           "limitation_note": "Small-sample caveat: only 0 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates.",
           "object_events_only": {
             "total_ground_truth": 0,
-            "total_predicted": 4,
+            "total_predicted": 5,
             "tp": 0,
-            "fp": 4,
+            "fp": 5,
             "fn": 0,
             "precision": 0.0,
             "recall": 0.0,
@@ -603,7 +596,7 @@
             "per_class": {
               "UNAUTHORIZED_NOTES": {
                 "tp": 0,
-                "fp": 4,
+                "fp": 5,
                 "fn": 0,
                 "precision": 0.0,
                 "recall": 0.0,
@@ -615,27 +608,33 @@
           "predicted_events": [
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 10.32,
-              "end_ts": 10.32,
-              "duration": 0.0
+              "start_ts": 4.4,
+              "end_ts": 4.72,
+              "duration": 0.32
             },
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 12.24,
-              "end_ts": 12.24,
-              "duration": 0.0
+              "start_ts": 14.44,
+              "end_ts": 14.72,
+              "duration": 0.28
             },
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 14.52,
-              "end_ts": 14.56,
-              "duration": 0.04
+              "start_ts": 16.4,
+              "end_ts": 16.56,
+              "duration": 0.16
             },
             {
               "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 19.16,
-              "end_ts": 19.36,
-              "duration": 0.2
+              "start_ts": 17.84,
+              "end_ts": 17.92,
+              "duration": 0.08
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 19.2,
+              "end_ts": 19.28,
+              "duration": 0.08
             },
             {
               "event_type": "FACE_ABSENT",
@@ -650,7 +649,7 @@
               "duration": 20.96
             }
           ],
-          "video_path": "C:\\Users\\Kaushikan\\Desktop\\final year projecct\\dataset/raw_staged/videos/clean_distractor_desk.mp4",
+          "video_path": "C:\\Users\\HP\\Downloads\\final yr phase 2 implementation\\final-year-project-\\dataset/raw_staged/videos/clean_distractor_desk.mp4",
           "frames_processed": 541,
           "fps": 25.0
         },
@@ -729,16 +728,16 @@
           },
           "predicted_events": [
             {
-              "event_type": "UNAUTHORIZED_NOTES",
-              "start_ts": 0.02,
-              "end_ts": 10.6,
-              "duration": 10.58
-            },
-            {
               "event_type": "HAND_SIGNALLING",
               "start_ts": 0.0,
               "end_ts": 13.56,
               "duration": 13.56
+            },
+            {
+              "event_type": "UNAUTHORIZED_NOTES",
+              "start_ts": 0.02,
+              "end_ts": 13.56,
+              "duration": 13.54
             },
             {
               "event_type": "GAZE_DEVIATION",
@@ -747,20 +746,20 @@
               "duration": 13.46
             }
           ],
-          "video_path": "C:\\Users\\Kaushikan\\Desktop\\final year projecct\\dataset/raw_staged/videos/phone_desk.mp4",
+          "video_path": "C:\\Users\\HP\\Downloads\\final yr phase 2 implementation\\final-year-project-\\dataset/raw_staged/videos/phone_desk.mp4",
           "frames_processed": 679,
           "fps": 50.0
         }
       ],
       "aggregate_video_metrics": {
         "total_ground_truth": 2,
-        "total_predicted": 20,
+        "total_predicted": 19,
         "tp": 1,
-        "fp": 19,
+        "fp": 18,
         "fn": 1,
-        "precision": 0.05,
+        "precision": 0.0526,
         "recall": 0.5,
-        "f1": 0.0909,
+        "f1": 0.0952,
         "per_class": {
           "FACE_ABSENT": {
             "tp": 0,
@@ -796,24 +795,24 @@
           },
           "UNAUTHORIZED_NOTES": {
             "tp": 1,
-            "fp": 10,
+            "fp": 9,
             "fn": 0,
-            "precision": 0.0909,
+            "precision": 0.1,
             "recall": 1.0,
-            "f1": 0.1667
+            "f1": 0.1818
           }
         },
         "limitation_note": "Small-sample caveat: only 2 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."
       },
       "aggregate_object_events_metrics": {
         "total_ground_truth": 2,
-        "total_predicted": 11,
+        "total_predicted": 10,
         "tp": 1,
-        "fp": 10,
+        "fp": 9,
         "fn": 1,
-        "precision": 0.0909,
+        "precision": 0.1,
         "recall": 0.5,
-        "f1": 0.1538,
+        "f1": 0.1667,
         "per_class": {
           "PHONE_DETECTED": {
             "tp": 0,
@@ -825,11 +824,11 @@
           },
           "UNAUTHORIZED_NOTES": {
             "tp": 1,
-            "fp": 10,
+            "fp": 9,
             "fn": 0,
-            "precision": 0.0909,
+            "precision": 0.1,
             "recall": 1.0,
-            "f1": 0.1667
+            "f1": 0.1818
           }
         },
         "limitation_note": "Small-sample caveat: only 2 ground-truth behavioural event(s) evaluated; report metrics as preliminary proof-of-concept rather than population estimates."

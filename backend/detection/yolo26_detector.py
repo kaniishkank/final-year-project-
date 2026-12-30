@@ -1,9 +1,4 @@
-"""
-YOLO26 Detector Implementation
-Wraps Ultralytics YOLO26 (NMS-free end-to-end inference) for real-time proctoring object detection.
-Filters target classes (person, cell phone, book/paper, laptop) with calibrated geometric validation,
-native NMS-free high-speed inference, and sub-30ms CPU execution.
-"""
+"""YOLOv8 detector implementation with adaptive scene processing and occlusion-aware filtering."""
 
 import logging
 import os
@@ -524,7 +519,7 @@ def apply_nms_suppression(
     return filtered
 
 
-class YOLO26Detector(BaseDetector):
+class YOLOv8Detector(BaseDetector):
     """Real-time object detector powered by Ultralytics YOLOv8n (and custom best.pt) with OpenCV CLAHE pre-processing."""
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
@@ -578,13 +573,24 @@ class YOLO26Detector(BaseDetector):
 
     def _load_model(self):
         """Loads the configured YOLO weights (custom best.pt or standard yolov8n.pt)."""
+        configured_path = os.path.abspath(self.model_path)
+        is_generic_model = os.path.normcase(os.path.basename(self.model_path)) == "yolov8n.pt"
+        if not os.path.isfile(configured_path) and not is_generic_model:
+            raise FileNotFoundError(
+                f"Configured YOLOv8 checkpoint does not exist: {configured_path}. "
+                "Restore or train the required Phase II weights before starting the detector."
+            )
         try:
             from ultralytics import YOLO
-            target = self.model_path if (self.model_path and os.path.exists(self.model_path)) else "yolov8n.pt"
+            target = self.model_path
             logger.info(f"Loading YOLO detector model from {target}...")
             self.model = YOLO(target)
             logger.info(f"YOLO detector model ({target}) loaded successfully via Ultralytics.")
         except Exception as e:
+            if not is_generic_model:
+                raise RuntimeError(
+                    f"Failed to load configured YOLOv8 checkpoint '{configured_path}'."
+                ) from e
             logger.warning(f"Could not load YOLO model ({e}). Initializing simulated/heuristic detector fallback.")
             self._fallback_mode = True
 
@@ -1013,7 +1019,7 @@ class YOLO26Detector(BaseDetector):
             return detections
 
         except Exception as e:
-            logger.error(f"YOLO26 inference error: {e}. Falling back to heuristic detector.")
+            logger.error(f"YOLOv8 inference error: {e}. Falling back to heuristic detector.")
             return self._fallback_detect(frame)
 
     def _is_hand_holding_paper(self, hand_roi_bgr: np.ndarray) -> Tuple[bool, float, Dict[str, Any]]:
@@ -1105,6 +1111,5 @@ class MockDetector(BaseDetector):
         ]
 
 
-# Backward Compatibility Aliases
-YOLOv26Detector = YOLO26Detector
-YOLOv8Detector = YOLO26Detector
+# Backward compatibility for existing integrations.
+YOLO26Detector = YOLOv8Detector

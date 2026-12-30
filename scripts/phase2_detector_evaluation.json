@@ -1,0 +1,169 @@
+{
+  "evaluation_timestamp": "2026-12-30 13:04:19",
+  "dataset_version": "v2.0-phase2",
+  "dataset_digest": "f9da0acc005f",
+  "test_images": 45,
+  "classes": [
+    "exam_chit",
+    "cell_phone",
+    "book"
+  ],
+  "phase1_checkpoint_status": "UNAVAILABLE: no Phase I best.pt is present in the phase1-baseline tag or backup directory",
+  "reference_comparison_note": "Generic COCO-pretrained yolov8n.pt is a reference only, not a Phase I baseline.",
+  "phase2_checkpoint": "models\\phase2_yolov8n\\weights\\best.pt",
+  "phase2_checkpoint_sha256": "a9b3914fb37024c0f52f494897b401db6891960041f95254c0d58a87a58dc1ff",
+  "phase2_metrics_by_condition": {
+    "normal": {
+      "yolo_validation_metrics": {
+        "precision": 0.926127,
+        "recall": 0.777743,
+        "map50": 0.833623,
+        "map50_95": 0.722545
+      },
+      "phase2_static_confusion": {
+        "images": 45,
+        "tp": 43,
+        "fp": 11,
+        "fn": 16,
+        "precision_iou_0_45": 0.7963,
+        "recall_iou_0_45": 0.7288
+      },
+      "phase2_adaptive_confusion": {
+        "images": 45,
+        "tp": 44,
+        "fp": 13,
+        "fn": 15,
+        "precision_iou_0_45": 0.7719,
+        "recall_iou_0_45": 0.7458
+      }
+    },
+    "dim": {
+      "yolo_validation_metrics": {
+        "precision": 0.949017,
+        "recall": 0.810098,
+        "map50": 0.876238,
+        "map50_95": 0.739934
+      },
+      "phase2_static_confusion": {
+        "images": 45,
+        "tp": 42,
+        "fp": 5,
+        "fn": 17,
+        "precision_iou_0_45": 0.8936,
+        "recall_iou_0_45": 0.7119
+      },
+      "phase2_adaptive_confusion": {
+        "images": 45,
+        "tp": 41,
+        "fp": 4,
+        "fn": 18,
+        "precision_iou_0_45": 0.9111,
+        "recall_iou_0_45": 0.6949
+      }
+    },
+    "low_contrast": {
+      "yolo_validation_metrics": {
+        "precision": 0.924671,
+        "recall": 0.810118,
+        "map50": 0.842287,
+        "map50_95": 0.689377
+      },
+      "phase2_static_confusion": {
+        "images": 45,
+        "tp": 42,
+        "fp": 5,
+        "fn": 17,
+        "precision_iou_0_45": 0.8936,
+        "recall_iou_0_45": 0.7119
+      },
+      "phase2_adaptive_confusion": {
+        "images": 45,
+        "tp": 43,
+        "fp": 5,
+        "fn": 16,
+        "precision_iou_0_45": 0.8958,
+        "recall_iou_0_45": 0.7288
+      }
+    },
+    "bright_glare": {
+      "yolo_validation_metrics": {
+        "precision": 0.965922,
+        "recall": 0.695683,
+        "map50": 0.75977,
+        "map50_95": 0.684522
+      },
+      "phase2_static_confusion": {
+        "images": 45,
+        "tp": 39,
+        "fp": 19,
+        "fn": 20,
+        "precision_iou_0_45": 0.6724,
+        "recall_iou_0_45": 0.661
+      },
+      "phase2_adaptive_confusion": {
+        "images": 45,
+        "tp": 47,
+        "fp": 13,
+        "fn": 12,
+        "precision_iou_0_45": 0.7833,
+        "recall_iou_0_45": 0.7966
+      }
+    },
+    "synthetic_occlusion_25pct": {
+      "yolo_validation_metrics": {
+        "precision": 0.237976,
+        "recall": 0.528442,
+        "map50": 0.313702,
+        "map50_95": 0.118914
+      },
+      "phase2_static_confusion": {
+        "images": 45,
+        "tp": 14,
+        "fp": 64,
+        "fn": 45,
+        "precision_iou_0_45": 0.1795,
+        "recall_iou_0_45": 0.2373
+      },
+      "phase2_adaptive_confusion": {
+        "images": 45,
+        "tp": 13,
+        "fp": 65,
+        "fn": 46,
+        "precision_iou_0_45": 0.1667,
+        "recall_iou_0_45": 0.2203
+      }
+    }
+  },
+  "generic_yolov8n_reference_normal_confusion": {
+    "images": 45,
+    "tp": 0,
+    "fp": 0,
+    "fn": 59,
+    "precision_iou_0_45": 1.0,
+    "recall_iou_0_45": 0.0
+  },
+  "phase2_vs_generic_reference_fp_change_percent": null,
+  "phase2_cpu_inference_benchmark": {
+    "runs": 3,
+    "images_per_run": 45,
+    "resolution": "640x480 source images",
+    "imgsz": 416,
+    "device": "CPU",
+    "fps_mean": 6.6616,
+    "fps_sd": 1.264,
+    "latency_ms_mean": 154.2199,
+    "latency_ms_sd": 32.4912
+  },
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+    "logical_cpu_count": 8,
+    "ram_total_gb": 7.79
+  },
+  "condition_definitions": {
+    "dim": "synthetic pixel intensity scaling by 0.42",
+    "low_contrast": "synthetic contrast scaling by 0.35 around intensity 115",
+    "bright_glare": "synthetic intensity scaling by 0.85 plus offset 85",
+    "synthetic_occlusion_25pct": "black rectangle covering 25% of each annotated object's bounding-box area; labels retained, so this is a controlled partial-occlusion stress test"
+  }
+}

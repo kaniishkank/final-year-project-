@@ -71,8 +71,8 @@
 1. **Frame Acquisition (`FreshFrameReader` / `ThreadedCamera`):**
    - Background thread continuously flushes OpenCV hardware camera buffers (`cv2.CAP_DSHOW` on Windows, `640×480 @ 30 FPS`) to eliminate stale-frame queue lag.
 2. **Parallel Multi-Threaded Perception (`ThreadPoolExecutor(max_workers=2)` in `backend/pipeline.py`):**
-   - **Object & Person Detection (`YOLO26Detector` via `DetectorFactory`):** Runs COCO `yolov8n.pt` (`416×416`) to detect candidates (`person`) and secondary electronics (`laptop`, `headphone`, `remote`).
-   - **Unified Malpractice Verification (`EviGuardRobustEngine` in `robust_detector.py`):** Runs custom-trained 30-epoch `best.pt` (`exam_chit`, `cell_phone`, `book`) paired with:
+   - **Object & Person Detection (`YOLOv8Detector` via `DetectorFactory`):** Runs COCO `yolov8n.pt` (`416×416`) to detect candidates (`person`) and secondary electronics (`laptop`, `headphone`, `remote`).
+   - **Unified Malpractice Verification (`EviGuardRobustEngine` in `robust_detector.py`):** Requires the custom Phase II `models/phase2_yolov8n/weights/best.pt` (`exam_chit`, `cell_phone`, `book`) paired with:
      - **Facial Core Masking:** 50 px nose-tip exclusion radius to prevent face/glasses false positives.
      - **MediaPipe Hand-Anchor Verification:** Requires non-book items to lie within 65 px of wrist/knuckles or rest on the desk (`conf >= 0.55`, lower 50% of frame).
      - **Dual CV Paper-Chit Fallbacks:** HSV white-contour hand ROI extractor (`>= 3` frames) and CIE LAB lightness-contrast chit detector (`paper_L - ring_L >= 22.0`).
@@ -97,9 +97,9 @@
 
 | Issue | Previous State | Rectified State |
 |---|---|---|
-| **Runtime blocked `best.pt`** | `yolo26_detector.py` rejected `"best.pt"` and `pipeline.py` hardcoded `"yolov8n.pt"`; `robust_detector.py` searched non-existent `sentinelvision_*` weights. | `yolo26_detector.py` honors configured `model_path`; `config.yaml` sets `model_path: best.pt` & `person_model_path: yolov8n.pt`; `robust_detector.py` loads `best.pt`. |
+| **Runtime checkpoint selection** | Earlier detector/robust-engine paths could silently substitute generic weights when a custom checkpoint was missing. | `YOLOv8Detector` and `EviGuardRobustEngine` now require the configured `models/phase2_yolov8n/weights/best.pt` and raise explicit errors on missing/unreadable custom weights; `yolov8n.pt` remains only the configured generic person/reference model. |
 | **Stale `backend/weights/best.pt`** | Contained an incomplete Epoch-5 (24.4 MB) checkpoint. | Synced with the finalized 30-epoch `best.pt` (6.2 MB, identical SHA-256). |
-| **Model naming drift** | `yolo26_detector.py` docstrings cited `YOLOv8m`; `generate_reference_pdf.py` cited `yolo26n.pt` (30–45 FPS CPU). | Unified to **YOLOv8 Nano (`yolov8n.pt` / `best.pt`)** across code comments, `generate_reference_pdf.py`, and `docs/YOLO_Accuracy_and_Integration_Reference.pdf`. |
+| **Model naming drift** | Earlier names and documentation mixed YOLO versions and checkpoints. | Active detector class is `YOLOv8Detector` and the trained model is YOLOv8n; `YOLO26Detector` remains only as an explicit backward-compatible alias. |
 | **Class name drift (`cheat_chit`)** | `scripts/prepare_robust_dataset.py` wrote `cheat_chit` instead of `exam_chit`. | Standardized to `exam_chit` matching `dataset/data.yaml` and `best.pt`. |
 | **`config.py` test mismatch** | `config.py` had `phone_conf_threshold: 0.60` while `test_directive_engine.py` asserted `0.40`. | Aligned `config.py` to `0.40` so all 32 unit & integration tests pass. |
 | **Broken IEEE benchmark script** | `benchmark_ieee.py` used `Baseline-2` at `imgsz=640`, evaluated `Proposed` on COCO IDs vs dataset IDs `{0,1,2}`, and mismatched stride-cached boxes on shuffled val images. | Mapped class names cleanly to `{0,1,2}`, matched `imgsz=416`, and evaluated P/R per validation image while keeping Stride-3 throughput benchmarking. |
