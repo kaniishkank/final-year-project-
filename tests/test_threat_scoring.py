@@ -167,3 +167,38 @@ def test_no_violations_normal_threat(risk_engine):
     assert assessment.smoothed_score == 0.0
     assert len(assessment.active_violations) == 0
     assert assessment.is_incident_triggered is False
+
+
+def test_risk_band_and_incident_threshold_boundary():
+    pose = PoseGazeResult(
+        face_detected=True,
+        face_count=1,
+        yaw=0.0,
+        pitch=0.0,
+        roll=0.0,
+        gaze_direction="CENTER (FOCUSED)",
+        is_looking_away=False,
+        is_absent=False,
+        absence_frames=0,
+        hand_signalling=True,
+    )
+
+    below = RiskEngine(
+        {
+            "thresholds": {"critical_min": 75.0},
+            "weights": {"hand_signalling": 74.0},
+        }
+    ).evaluate([], pose, person_count=1)
+    at_boundary = RiskEngine(
+        {
+            "thresholds": {"critical_min": 75.0},
+            "weights": {"hand_signalling": 75.0},
+        }
+    ).evaluate([], pose, person_count=1)
+
+    assert below.smoothed_score == 74.0
+    assert below.risk_level == "SUSPICIOUS"
+    assert below.is_incident_triggered is False
+    assert at_boundary.smoothed_score == 75.0
+    assert at_boundary.risk_level == "CRITICAL"
+    assert at_boundary.is_incident_triggered is True

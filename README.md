@@ -85,7 +85,7 @@ eviguard/
   - **Full EviGuard (Stride 1)**: **11.63 ± 0.21 FPS** (`86.00 ± 1.59 ms/frame`) — confirming a **66.5% latency reduction** (3.02× speedup) from Stride-3 amortization
   - **Raw YOLOv8n (Stride 1 / Stride 3)**: **19.75 ± 7.55 FPS** (`55.25 ± 15.35 ms`) / **56.77 ± 8.97 FPS** (`17.91 ± 2.36 ms`), `0.0% (0/24)` geometric FP rejection
   - **Classical HSV+Edge Heuristic**: **144.84 ± 11.91 FPS** (`6.94 ± 0.54 ms`), `Precision = 0.2419`, `Recall = 0.3947`, `5/14 (35.7%)` negative-frame specificity
-- **Test Suite**: **32/32 PASSED** (`python -m pytest tests/ -v`, `12.82 s`)
+- **Test Suite**: **33/33 PASSED** (`python -m pytest -v`, `13.17 s`)
 
 ---
 

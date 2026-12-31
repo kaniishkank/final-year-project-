@@ -51,10 +51,13 @@ N_RUNS = 5
 REPEATS_PER_SCENE = 3  # 43 * 3 = 129 frames/run (exact multiple of Stride 3)
 CLASS_NAMES = {0: "exam_chit", 1: "cell_phone", 2: "book"}
 
-BEST_PT = os.path.join(ROOT, "best.pt")
+BEST_PT = os.path.join(ROOT, "models", "phase1_yolov8n", "weights", "best.pt")
 if not os.path.exists(BEST_PT):
-    alt_pt = os.path.join(ROOT, "backend", "weights", "best.pt")
-    BEST_PT = alt_pt if os.path.exists(alt_pt) else "yolov8n.pt"
+    root_pt = os.path.join(ROOT, "best.pt")
+    backend_pt = os.path.join(ROOT, "backend", "weights", "best.pt")
+    BEST_PT = root_pt if os.path.exists(root_pt) else (
+        backend_pt if os.path.exists(backend_pt) else "yolov8n.pt"
+    )
 
 ARMS = [
     ("haar_hsv", "Baseline-1: Classical HSV+Edge Heuristic"),

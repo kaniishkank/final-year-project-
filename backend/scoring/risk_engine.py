@@ -67,9 +67,9 @@ class RiskEngine:
 
         # Thresholds
         thresholds_cfg = self.config.get("thresholds", {})
-        self.normal_max = float(thresholds_cfg.get("normal_max", 25.0))
+        self.normal_max = float(thresholds_cfg.get("normal_max", 24.0))
         self.monitor_max = float(thresholds_cfg.get("monitor_max", 50.0))
-        self.suspicious_max = float(thresholds_cfg.get("suspicious_max", 75.0))
+        self.suspicious_max = float(thresholds_cfg.get("suspicious_max", 74.0))
         self.critical_min = float(thresholds_cfg.get("critical_min", 75.0))
 
         # Multi-Student Independent Risk Histories
@@ -240,7 +240,7 @@ class RiskEngine:
         self.current_smoothed_score = student_smoothed
         smoothed_score = round(student_smoothed, 1)
 
-        # Map to Threat Level: NORMAL (<=25), MONITOR (26-50), SUSPICIOUS (51-75), CRITICAL (>=76)
+        # Map to Threat Level: NORMAL (0-24), MONITOR (25-50), SUSPICIOUS (51-74), CRITICAL (>=75)
         if smoothed_score <= self.normal_max:
             risk_level = "NORMAL"
         elif smoothed_score <= self.monitor_max:

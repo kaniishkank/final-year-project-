@@ -135,7 +135,7 @@ class EviGuardPipeline:
         self.config_path = config_path
         self.config = self._load_config(config_path)
 
-        # Initialize Modules — COCO YOLOv8n for person/gadget tracking + custom 30-epoch best.pt for malpractice items
+        # Initialize the COCO detector and configured Phase 1 checkpoint for malpractice items.
         det_cfg = dict(self.config.get("detection", {}))
         robust_model_path = det_cfg.get("model_path", "best.pt")
         det_cfg["model_path"] = det_cfg.get("person_model_path", "yolov8n.pt")
